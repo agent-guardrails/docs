@@ -4,7 +4,18 @@ Status: accepted design direction
 Ticket: https://github.com/agent-guardrails/docs/issues/27
 Implementation ticket: https://github.com/agent-guardrails/.github/issues/35
 Decision: https://github.com/agent-guardrails/docs/blob/main/adr/0019-fixed-evidence-bundle-inspection.md
+Narrow CI-log diagnosis exception: [ADR 0028](../adr/0028-bounded-verified-ci-log-diagnosis.md)
 Implementation repository: https://github.com/agent-guardrails/.github
+
+## Status alignment
+
+This design remains the accepted direction for the four fixed launchers and the
+`ci` view. ADR-0019's blanket prohibition on caller-owned CI-log analysis is
+superseded only by the narrow, read-only diagnosis allowance in ADR-0028: after
+successful bundle verification, trusted tooling may analyze a task-scoped,
+manifest-listed CI log as data and emit a small redacted excerpt. The fixed
+inspector contract, immutable bundle format, and version-one schemas are not
+changed by that allowance.
 
 ## Purpose
 
