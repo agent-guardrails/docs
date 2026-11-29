@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/agent-guardrails/docs/main/schemas/pr-review-bundle.v1.schema.json",
   "title": "Auditable PR review bundle manifest v1",
+  "$comment": "Bounded CI-log diagnosis is a reviewer policy in spec/pr-review/README.md#bounded-ci-log-diagnosis (ADR 0028). It requires successful full bundle verification and does not change this version-one format or its validation rules.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "collectorVersion", "repository", "pullRequest", "baseSha", "headSha", "collectedAt", "localWorktree", "selectedCi", "artifacts", "incompleteOrUnavailableEvidence", "fileHashesSha256", "manifestCanonicalSha256"],

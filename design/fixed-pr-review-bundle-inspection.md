@@ -1,6 +1,10 @@
 # Design: Fixed PR review bundle inspection
 
 Status: accepted design direction
+Reviewer CI-log access is amended by
+[ADR 0028](../adr/0028-verified-ci-log-diagnosis.md) and
+[the bounded diagnostic design](verified-ci-log-diagnosis.md); the fixed
+inspector contract below is unchanged.
 Ticket: https://github.com/agent-guardrails/docs/issues/27
 Implementation ticket: https://github.com/agent-guardrails/.github/issues/35
 Decision: https://github.com/agent-guardrails/docs/blob/main/adr/0019-fixed-evidence-bundle-inspection.md
@@ -48,9 +52,9 @@ including `invalid-input`, `unsafe-path`, `bundle-invalid`, `hash-mismatch`, and
 
 The command is not a generic artifact reader. It has no `--artifact` option, query
 language, arbitrary file path, raw bundle dump, compatibility alias, or write
-mode. Reviewers must not replace it with inline Node or Python, heredocs, `jq`,
-or `cat`, `grep`, `sed`, or `awk` parsing. They must not dump raw CI logs or run
-reviewed code during review.
+mode. Reviewers use the fixed command by default, with only the bounded
+CI-log diagnostic exception in the linked amendment. Other generic artifact
+reads remain forbidden. They never dump whole large CI logs or run reviewed code.
 
 ## Views and arguments
 
@@ -111,11 +115,14 @@ identity fields, or emit partial JSON.
 3. Use `files` and path-scoped `diff` for source evidence, `ci` for normalized
    verification context, and `discussion` for review context.
 4. Use `manifest` when validating provenance or evidence completeness.
+   If the CI projection is insufficient, the linked amendment permits bounded,
+   read-only diagnosis of relevant verified logs; failed verification stops it.
 5. Produce separate schema-valid findings. Do not modify the bundle.
 
 The schemas `schemas/pr-review-bundle.v1.schema.json` and
-`schemas/pr-review-findings.v1.schema.json` remain version 1 and unchanged. The
-inspector creates no persisted artifact, so it creates no new schema surface.
+`schemas/pr-review-findings.v1.schema.json` remain version 1 with unchanged
+validation rules. The inspector creates no persisted artifact, so it creates no
+new schema surface; the diagnostic amendment adds only a descriptive schema comment.
 
 ## Acceptance criteria
 
