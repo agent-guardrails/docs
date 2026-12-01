@@ -1,6 +1,9 @@
-# 12 — Contextual parameters: configuration and verdict v3
+# 12 — Contextual parameters: configuration v4 and verdict v3
 
-Version 3.2 · 2026-11-28
+Version 4.0 · 2026-12-01
+
+Bounded expression/path coverage extends this contract in
+[13 — Bounded symbolic paths](13-bounded-symbolic-paths.md).
 
 Decision: [ADR-0026](../../adr/0026-contextual-parameter-evidence.md).
 Option-value extension: [ADR-0027](../../adr/0027-option-value-parameter-grants.md),
@@ -16,25 +19,26 @@ https://github.com/agent-guardrails/docs/issues/51, following
 [ADR-0025](../../adr/0025-explicit-same-name-executable-spellings.md).
 
 Schemas:
-[configuration v3](../../schemas/shell-warden.config.v3.schema.json),
+[configuration v4](../../schemas/shell-warden.config.v4.schema.json),
 [verdict v3](../../schemas/shell-warden.verdict.v3.schema.json).
 
-This section defines the active v3 additions and replaces the earlier literal-only
+This section defines contextual parameter behavior and replaces the earlier literal-only
 allow assumptions. Unchanged letter, trust, resource limits, option grammar,
 coordinate catalogs, redirect-policy assembly, and vote precedence remain in force.
 Historical schemas and accepted ADRs remain provenance, not alternate runtime paths.
 
 ## 12.1 Single active contract
 
-The checker MUST accept configuration `version: 3` only and MUST emit
+The checker MUST accept configuration `version: 4` only and MUST emit
 `shell-warden.verdict.v3` only. The hook MUST accept that exact closed envelope
-only. V1/v2 configuration or verdict input, missing or unknown versions, malformed
+only. Retired configuration or verdict input, missing or unknown versions, malformed
 fields, and semantic inconsistencies MUST fail closed through the existing
 configuration-error or checker-error path. There MUST NOT be a compatibility
-evaluator, response negotiation, translation, downgrade, or fallback parser.
+evaluator, response negotiation, implicit translation, downgrade, or fallback parser.
+Explicit offline configuration migration is defined in 13 §13.6.
 
 The letter remains version 1 and contains no runtime environment values. Checker
-and hook MUST be upgraded as a coordinated pair. These specifications and tests
+and hook retain the existing v3 response contract. These specifications and tests
 do not claim a production release or deployment.
 
 ## 12.2 Typed words and structural classification
@@ -192,25 +196,25 @@ Context permission alone MUST NOT qualify an allow. Arguments, options,
 assignments, redirect structure/targets, tracked paths, facts, nested parts, and
 limits MUST still be covered by the same rule.
 
-A supported unknown argument requires the value-independent token selector
-`{"any": true}` in remainder coverage. A supported assignment value likewise
-requires an explicit `value: {"any": true}`, destination-name coverage,
+A supported unknown argument requires a definite symbolic expression/path match
+or explicit `{"any": true}` remainder coverage (13 §13.2–13.3).
+A supported assignment value likewise requires an explicit successful value selector, destination-name coverage,
 `occurrence`, and assignment kind. `environment.prefix: true` selects command
 prefixes; `false` selects declaration assignments. Declaration destination facts
 from `export-v1` retain their ordinary coverage obligation.
 
 A supported option value requires its rule-local `optionValues` grant and
-`{"any": true}` at the corresponding `values.each` or `values.byPosition`
-selector. Every occurrence and value ordinal MUST remain covered; required and
-repeatable constraints are unchanged. Unresolved option path coordinates MUST
-remain observed and additionally require value-independent path coverage.
+a definite symbolic expression/path match or `{"any": true}` at the corresponding
+`values.each` or `values.byPosition` selector. Every occurrence and value ordinal
+MUST remain covered; required and repeatable constraints are unchanged. Unresolved
+option path coordinates MUST remain observed and independently covered.
 
 Path-policy entries additionally accept `any: true` as an alternative to exactly
-one `exact`, `within`, or `outside` selector. This form is value independent.
+one `exact`, `within`, `outside`, or `glob` selector. This form is value independent.
 `any: false`, multiple selector arms, and nulls are invalid. A tracked unresolved
-coordinate MUST remain observed and requires both value-independent path coverage
+coordinate MUST remain observed and requires both definite path coverage
 and its argument/option-value/assignment context gate. Redirect targets require their redirect
-context gate and value-independent redirect-path coverage.
+context gate and successful redirect-path coverage.
 
 The redirect target-kind catalog adds `parameterPath`. It pairs only with `>` or
 `>>`, never input or FD-duplication operators. A parameter target MUST be covered
@@ -225,8 +229,9 @@ coverage fails the allow proof; it does not veto a different qualifying allow.
 ## 12.5 Three-valued ordinary predicates
 
 Every complete ordinary rule evaluates to `match`, `no-match`, or `unknown`.
-Runtime equality, glob/regex, and path predicates on unresolved observed values
-are unknown; value-independent tests and known structural facts remain decidable.
+Runtime equality/regex and incomparable-root path predicates on unresolved observed
+values are unknown. Symbolic expression equality and comparable-root path selectors
+follow 13 §13.2–13.4; value-independent tests and known structural facts remain decidable.
 Omitted constraints do not introduce uncertainty.
 
 Results MUST compose across the complete rule:

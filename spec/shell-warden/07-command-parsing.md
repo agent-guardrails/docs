@@ -1,6 +1,6 @@
 # 07 — Parsing (normative for the checker)
 
-Version 3.1 · 2026-11-24 · Contextual parameter evidence follows
+Version 4.0 · 2026-12-01 · Contextual parameter evidence follows
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
 [12 — Contextual parameters](12-contextual-parameters.md). The schema-first foundation was accepted by
 [ADR-0017](https://github.com/agent-guardrails/docs/blob/main/adr/0017-schema-first-shell-warden-config-contract.md) and post-schema verdict
@@ -91,7 +91,7 @@ Every executable part carries exactly one evidence state:
 | State | Meaning | Allow effect |
 |---|---|---|
 | `complete` | Supported shell syntax, profile option parsing, analyzer processing, and resource limits yielded all typed evidence. | May proceed to matching and allow coverage validation. |
-| `parameter` | Nonliteral values are supported simple parameter candidates, retained without a runtime value. | May allow only with rule-local context gates and complete value-independent coverage (12 §12.4). |
+| `parameter` | Nonliteral values are supported simple parameter candidates, retained without a runtime value. | May allow only with rule-local context gates and complete symbolic or explicit value-independent coverage (12 §12.4, 13). |
 | `opaque` | A coherent supported structure contains runtime-dependent content whose words or values are not safely known. Unterminated quoting remains opaque because its token is unresolvable. | Cannot allow; ask and deny may still match typed classification or raw text. |
 | `invalid` | A required typed structure cannot be constructed because evidence is malformed, unsupported where required, internally inconsistent, or exceeds a resource/evidence limit. | Cannot allow; the part reduces no more permissively than ask; deny/ask may still match the typed evidence kept for diagnostics (heredoc parts keep argv). |
 
@@ -154,6 +154,11 @@ values. Empty quoted literal arguments MUST remain observed and retain their
 positional coordinates. For `tool -- "" "$HOME"`, after option parsing the empty
 literal occupies argument index 0 and the parameter expression occupies index 1;
 coverage MUST account for both arguments.
+
+The typed parameter name, suffix, and form MUST survive consumed/inline option
+parsing and path-coordinate projection. Matching MUST NOT reconstruct these from
+display text. Symbolic normalization and above-root escape handling follow
+[13 §13.3](13-bounded-symbolic-paths.md#133-shared-lexical-path-selectors).
 
 **Spans (non-normative).** Token spans are diagnostic bookkeeping only: a token's recorded end
 is its decode length from the start — they MUST NOT be consulted by decision logic, and their

@@ -8,6 +8,7 @@ BEGIN_MARKER: Final = "// shell-warden-config-v2-grammar: begin"
 END_MARKER: Final = "// shell-warden-config-v2-grammar: end"
 SNAPSHOT_HEADER: Final = "# shell-warden config v2 structural grammar snapshot"
 V3_SNAPSHOT_HEADER: Final = "# shell-warden config v3 structural grammar snapshot"
+V4_SNAPSHOT_HEADER: Final = "# shell-warden config v4 structural grammar snapshot"
 DECLARATION_RE: Final = re.compile(r"\bpub\s+(?:struct|enum)\s+([A-Za-z_][A-Za-z0-9_]*)")
 TOKEN_RE: Final = re.compile(r'"(?:\\.|[^"\\])*"|::|=>|->|[A-Za-z_][A-Za-z0-9_]*|[0-9]+|[^\s]')
 
@@ -146,7 +147,7 @@ def _declaration_end(source: str, name: str, declaration_start: int) -> int:
 
 
 def normalize_grammar(source: str, header: str = SNAPSHOT_HEADER) -> str:
-    if header not in (SNAPSHOT_HEADER, V3_SNAPSHOT_HEADER):
+    if header not in (SNAPSHOT_HEADER, V3_SNAPSHOT_HEADER, V4_SNAPSHOT_HEADER):
         raise GrammarError("unsupported snapshot header")
     region = _retain_serde_attributes(_strip_comments(_marked_region(source)))
     declarations: dict[str, str] = {}
@@ -167,7 +168,7 @@ def normalize_grammar(source: str, header: str = SNAPSHOT_HEADER) -> str:
 
 def parse_snapshot(snapshot: str) -> dict[str, str]:
     lines = snapshot.splitlines()
-    if not lines or lines[0] not in (SNAPSHOT_HEADER, V3_SNAPSHOT_HEADER):
+    if not lines or lines[0] not in (SNAPSHOT_HEADER, V3_SNAPSHOT_HEADER, V4_SNAPSHOT_HEADER):
         raise GrammarError("snapshot has an invalid header")
     if len(lines) == 1:
         raise GrammarError("snapshot contains no declarations")
