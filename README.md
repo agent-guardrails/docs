@@ -56,6 +56,7 @@ Knowledge base for the organization's projects: **decisions**, **specifications*
 | [0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md) | Shell Warden verdict v2 only | Accepted, current decision |
 | [0024](https://github.com/agent-guardrails/docs/blob/main/adr/0024-disjoint-shell-warden-config-assembly.md) | Disjoint explicit shell-warden configuration assembly | Accepted, current decision |
 | [0025](https://github.com/agent-guardrails/docs/blob/main/adr/0025-explicit-same-name-executable-spellings.md) | Exact executable lists with same-name installation paths | Accepted design; implementation pending |
+| [0028](adr/0028-bounded-symbolic-path-selectors.md) | Shared selectors for bounded symbolic paths and configuration v4 | Migration obligations superseded by [0029](https://github.com/agent-guardrails/docs/blob/8b6c0afe5c57aa02e21693db24e7096aff2075ce/adr/0029-v4-without-built-in-migration.md); implementation pending |
 
 ## Conventions
 
