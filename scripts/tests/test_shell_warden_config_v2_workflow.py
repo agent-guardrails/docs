@@ -28,7 +28,7 @@ class WorkflowContractTests(unittest.TestCase):
 
     def test_v3_gate_replaces_live_comparison_to_historical_v2(self) -> None:
         self.assertNotIn("--remote-main", self.workflow)
-        active = (ROOT / ".github/workflows/shell-warden-v3.yml").read_text(
+        active = (ROOT / ".github/workflows/shell-warden-contracts.yml").read_text(
             encoding="utf-8"
         )
         self.assertIn('"schemas/**"', active)

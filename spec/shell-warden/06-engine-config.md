@@ -1,6 +1,7 @@
-# 06 — Checker Configuration: Command Profiles (v3)
+# 06 — Checker Configuration: Command Profiles (v4)
 
-Version 3.1 · 2026-11-24 · Contextual parameter configuration under
+Version 4.1 · 2026-12-05 · Bounded symbolic selectors and exact-list semantics follow
+[13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Contextual parameters follow
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
 [12 — Contextual parameters](12-contextual-parameters.md). The schema-first foundation was accepted by
 [ADR-0017](https://github.com/agent-guardrails/docs/blob/main/adr/0017-schema-first-shell-warden-config-contract.md), with normative
@@ -14,9 +15,9 @@ Executable spelling and wrapper coverage revision:
 coordinated under https://github.com/agent-guardrails/docs/issues/51 and
 https://github.com/agent-guardrails/shell-warden/issues/73.
 
-Schema: `schemas/shell-warden.config.v3.schema.json` (`defaults`, `limits`, `redirectPolicies`,
-`profiles`). The checker reads v3 only; backward compatibility, automatic translation, and
-compatibility shims are out of scope.
+Schema: `schemas/shell-warden.config.v4.schema.json` (`defaults`, `limits`, `redirectPolicies`,
+`profiles`). Evaluation reads v4 only. Policy adoption and validation follow 13 §13.6;
+there is no built-in migration, automatic translation, or compatibility evaluator.
 
 The checker owns ALL policy: recursive parsing and executable-part extraction
 (`07-command-parsing.md`), action-sensitive rule matching and verdict composition
@@ -55,7 +56,7 @@ https://github.com/agent-guardrails/docs/issues/40.
   require an absolute result. Unset variables and unreadable paths invalidate
   the input set. It MUST canonicalize paths and reject repeated canonical
   paths, including symlink aliases. Distinct hard links are distinct inputs.
-- Each file MUST be a complete, independently valid v3 document. Empty bytes,
+- Each file MUST be a complete, independently valid v4 document. Empty bytes,
   `{}`, and incomplete fragments are invalid; complete policies with empty
   `profiles` are valid. Duplicate object keys remain invalid. A reference MUST
   resolve within its own file; assembly MUST NOT repair unresolved references.
@@ -94,7 +95,7 @@ individual-file schema shape are unchanged.
 
 ```jsonc
 {
-  "version": 3,
+  "version": 4,
   "defaults": {
     "action": "ask",
     "redirectPolicy": "no-redirects"
@@ -183,7 +184,7 @@ raw ask/deny conditions; the checker MUST NOT rewrite them or canonicalize raw
 source. Use typed argument/option predicates for spelling-independent restrictions.
 Only emitted votes participate in deny dominance.
 
-## 6.4 Rule schema (v3)
+## 6.4 Rule schema (v4)
 
 ```jsonc
 {
@@ -202,7 +203,7 @@ Ask/deny messages are at most 512 chars. A `redirectPolicy` override is optional
 only.
 
 Allow-only `expansions` grants independent variable-name lists for `arguments`,
-`redirectTargets`, and `assignmentValues` (12 §12.3). Omission grants nothing.
+`optionValues`, `redirectTargets`, and `assignmentValues` (12 §12.3). Omission grants nothing.
 The object MUST NOT declare runtime values, repair missing coverage, or provide
 permission to another rule or configuration file.
 
@@ -218,12 +219,12 @@ permission to another rule or configuration file.
 |---|---|
 | positional arguments | Literal or unresolved typed values remaining after the executable head, parsed options, and consumed option values are removed. Every unresolved value remains observed. Parameter operands need a literal grammar-recognized `--` boundary for allow (12 §12.3). |
 | option occurrences | Matched by canonical option ID. Every occurrence and every one of its values remains a separate evidence item; repeated options are never collapsed to first/last. |
-| `arguments.exact` / `arguments.prefix` | ANCHORED positional sequences: the listed tokens match positionally from index 0; trailing tokens beyond the listed ones are irrelevant to the ordinary meaning. For allow, `exact` covers the whole positional list (§6.7). |
+| `arguments.exact` / `arguments.prefix` | Exact is whole-list equality for every action and hint, with length checked first. Prefix matches the listed beginning; allow prefix additionally needs remainder coverage. Sequence strings stay literal (13 §13.5). |
 | `arguments.containsAny` | **∃ token × ∃ glob** — some positional token matches some listed glob. Ask/deny only. |
 | `raw` | Glob on the part's raw text (OpenCode-compatible): `*` = zero+ chars including spaces; `?` = one char; a trailing `" *"` also matches the bare command. Ask/deny only. |
 | occurrence selectors | `"all"` or a positive 1-based occurrence number. |
-| string-value selector | Exactly one of `{ "any": true }`, `{ "oneOf": [literal, ...] }`, or `{ "regex": pattern }`. `oneOf` is non-empty and duplicate-free. Regex uses bounded, whole-value `re2-v1` matching. |
-| token selector | One string-value selector or `{ "path": pathSelector }`. A path selector is exactly one of `exact`, `within`, or `outside`, with a normalized absolute lexical path. |
+| string-value selector | Exactly one of `{ "any": true }`, `{ "oneOf": [expression, ...] }`, or `{ "regex": pattern }`. Nonempty, duplicate-free oneOf compiles literal/symbolic expressions (13 §13.2). Regex remains whole-value known-value-only `re2-v1`. |
+| token selector | One string-value selector or `{ "path": pathSelector }`. A path selector is exactly one of `exact`, `within`, `outside`, or `glob`, with an absolute or symbolic lexical root (13 §13.3–13.4). |
 
 ## 6.6 Action-sensitive `match`: ordinary predicates (ask/deny)
 
@@ -231,13 +232,13 @@ Multiple dimensions on one `match` MUST all hold (AND). A `match` with no dimens
 nothing for allow (invalid — §6.7) and is rejected for ask/deny when a present dimension is
 empty.
 
-| Dimension | Type (v3, wire names) | Ordinary meaning |
+| Dimension | Type (v4, wire names) | Ordinary meaning |
 |---|---|---|
 | `arguments` | `exact` / `prefix` (anchored sequences), `containsAny` | as §6.5; an explicit `remainder` is an allow-only form and MUST be rejected on ask/deny |
 | `options` | `presentAll`, `presentAny`, `absentAll` (canonical ID lists), `values` (map ID → `TokenSelector`) | presence tests over canonical IDs; `values` holds when any occurrence value satisfies its selector; every referenced ID MUST be a declared profile option; `none: true` requires no option at all and excludes presence/value conditions (the `allowed` coverage form is allow-only) |
 | `environment` | `none` \| `any` \| `all` of `EnvironmentTest` (`name`, optional string-value `value`, `prefix`, `occurrence`) | exactly one of `none`/`any`/`all`; `any` = ∃ assignment × ∃ test, `all` = ∀ assignment ∃ test; `prefix: true` selects prefix assignments, `false` selects declarations |
 | `redirects` | `none` \| `any` \| `all` of `RedirectTest` (`operator`, `sourceFd`, `targetKind`, `occurrence`) | omitted dimensions are unconstrained; target kinds are `literalPath`, `parameterPath`, and `fd`; `redirects` is invalid on allow (§6.7) |
-| `paths` | `none` \| `any` \| `all` of `PathEntry` (coordinate + exactly one of `any: true`/`exact`/`within`/`outside`) | `any: true` is value independent; runtime comparisons on unresolved coordinates are unknown, not false (12 §12.5); roots remain absolute lexical paths |
+| `paths` | `none` \| `any` \| `all` of `PathEntry` (coordinate + exactly one of `any: true`/`exact`/`within`/`outside`/`glob`) | `any: true` is value independent; comparable symbolic roots support lexical expression matching; unknown runtime/root comparisons remain unknown (13 §13.3) |
 | `facts` | `none` \| `any` \| `all` of `FactTest` (`analyzer`, `version`, `name`, `occurrence`, typed `value`) | exactly one of `none`/`any`/`all`; every `name` and value type MUST agree with the closed catalog of the profile's declared analyzer |
 | `nestedParts` | `none` \| `any` \| `all` of `NestedPartTest` (`relation`, `occurrence`, `profile`, `classification`, `verdict`) | exactly one of `none`/`any`/`all`; relation is the hyphenated closed wire enum; `profile` is a declared profile id or `"none"` |
 | `classification` | one of `complete` \| `parameter` \| `opaque` \| `invalid` | the part's structural evidence state equals (07 §7.3), independently of rule grants |
@@ -269,18 +270,19 @@ coverage failure (08 §8.3). The following are REQUIRED of every allow rule:
 - An explicit `environment` policy: `{"none": true}` or `{"all": [entry, ...]}` — every
   assignment occurrence is covered by an `EnvironmentPolicy` with required `name`, `prefix`,
    and `occurrence`, plus a string-value selector. Unresolved parameter values require
-   explicit `value: {"any": true}` and that rule's assignment-value gate.
+   an explicit successful value selector and that rule's assignment-value gate (13 §13.2).
 - An effective redirect policy (§6.8) covers every redirect occurrence structurally — source
   FD (including the explicit `"default"` selector), operator, occurrence, and target kind —
    and every literal or supported parameter target through redirect-coordinate path coverage.
-   Parameter targets require `parameterPath`, `any: true`, and their context gate (12 §12.4).
+   Parameter targets require `parameterPath`, successful path coverage, and their context gate (12 §12.4).
 - An explicit non-redirect `paths` policy: `{"none": true}` or `{"all": [entry, ...]}` over
   the coordinates produced by `pathSources` or the analyzer's fact catalog — never over
   redirect coordinates. `exact` compares the complete normalized lexical path;
   `within`/`outside` are lexical component comparisons on cwd-joined, dot-dot-normalized
   paths (`/work/repo2` is NOT within `/work/repo`, 07 §7.6).
-  An unresolved coordinate MUST remain observed and requires `any: true` coverage
-  plus its rule-local context permission; it MUST NOT be compared as source text.
+  An unresolved coordinate MUST remain observed and requires definite symbolic-path
+  or explicit `any: true` coverage plus its rule-local context permission.
+  Glob and symbolic normalization follow 13 §13.3–13.4; display text is never a runtime value.
 - An explicit `facts` policy: `{"none": true}` or `{"all": [entry, ...]}` — every emitted fact
   is covered by required analyzer ID, analyzer version, fact name, occurrence, and a typed-value
   selector. Typed values use exactly one of `any`, scalar `exact`, `string`, bounded `integer`,
@@ -346,7 +348,7 @@ The draft-2020-12 JSON Schema rejects unknown keys, wrong types, local union/com
 shapes, selector cardinality violations, and action-sensitive rule shapes. Semantic validation
 proves relationships JSON Schema cannot express across declarations:
 
-- `version` MUST be `3`; `defaults.action` MUST be `"ask"`; `defaults.message` and rule
+- `version` MUST be `4`; `defaults.action` MUST be `"ask"`; `defaults.message` and rule
   `message` MUST be ≤ 512 chars; profile/rule/hint ids MUST be 1–128 chars; profile and rule
   ids MUST be unique.
 - Caps: profiles count ≤ `limits.profiles`; total rules ≤ `limits.rules` (also enforced per
@@ -364,7 +366,7 @@ proves relationships JSON Schema cannot express across declarations:
   carry no additions; `extend`/`replace` MUST carry at least one; inline bundles MUST validate as
   bundles; redirect entries MUST pair operator and target kind; redirect-policy path entries
   MUST select redirect coordinates; path policies select exactly one of
-  `exact`/`within`/`outside` with normalized absolute lexical paths.
+  `any: true`/`exact`/`within`/`outside`/`glob`, with compiled bounded lexical roots (13 §13.3).
 - Allow rules MUST satisfy §6.7 exactly. The schema requires every allow dimension and rejects
   ordinary-only fields; semantic validation checks a coverage entry against the referenced
   option's arity, rejects differing entries for the same canonical option ID, and resolves all

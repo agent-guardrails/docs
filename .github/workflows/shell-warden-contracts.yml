@@ -1,4 +1,4 @@
-name: Shell Warden v3 Contracts
+name: Shell Warden Contracts
 
 on:
   pull_request:
@@ -6,7 +6,7 @@ on:
       - "schemas/**"
       - "scripts/**"
       - "spec/shell-warden/**"
-      - ".github/workflows/shell-warden-v3.yml"
+      - ".github/workflows/shell-warden-contracts.yml"
   workflow_dispatch:
 
 permissions:
@@ -26,3 +26,7 @@ jobs:
         run: node scripts/generate-shell-warden-v3.mjs --check
       - name: Validate canonical configuration and verdict vectors
         run: node scripts/validate-shell-warden-v3.mjs
+      - name: Verify v4 configuration artifacts
+        run: node scripts/generate-shell-warden-v4.mjs --check
+      - name: Validate v4 configuration vectors
+        run: node scripts/validate-shell-warden-v4.mjs

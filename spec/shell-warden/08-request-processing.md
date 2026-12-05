@@ -1,6 +1,7 @@
 # 08 — Decision Pipeline (checker) & Hook Application
 
-Version 3.1 · 2026-11-24 · Active v3 behavior is defined by
+Version 4.0 · 2026-12-01 · Configuration v4 behavior additionally follows
+[13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Contextual behavior follows
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
 [12 — Contextual parameters](12-contextual-parameters.md). The earlier v2-only transition followed
 [ADR-0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md) and
@@ -61,6 +62,12 @@ emits its vote.
    and never grant a command.
 
 ## 8.3 Rules, votes, and reduction
+
+All value/path predicates and coverage MUST use the shared typed comparison in
+13 §13.1–13.4. `arguments.exact` checks whole-list length before values for every
+action and fallback hint. Universal remainder coverage MUST NOT imply existence.
+Successful symbolic matches preserve parameter classification and do not resolve
+runtime paths. Ordinary unknown composition and restrictive floors remain in force.
 
 1. **Ask/deny**: complete ordinary predicates evaluate in three values (12 §12.5).
    Match emits a vote; no-match has no effect; unknown establishes a part-local ask
