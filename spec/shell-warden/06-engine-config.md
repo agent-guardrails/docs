@@ -1,6 +1,6 @@
 # 06 — Checker Configuration: Command Profiles (v4)
 
-Version 4.0 · 2026-12-01 · Bounded symbolic selectors and exact-list semantics follow
+Version 4.1 · 2026-12-05 · Bounded symbolic selectors and exact-list semantics follow
 [13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Contextual parameters follow
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
 [12 — Contextual parameters](12-contextual-parameters.md). The schema-first foundation was accepted by
@@ -16,8 +16,8 @@ coordinated under https://github.com/agent-guardrails/docs/issues/51 and
 https://github.com/agent-guardrails/shell-warden/issues/73.
 
 Schema: `schemas/shell-warden.config.v4.schema.json` (`defaults`, `limits`, `redirectPolicies`,
-`profiles`). Evaluation reads v4 only. Explicit offline v3 migration follows 13 §13.6;
-there is no automatic translation or compatibility evaluator.
+`profiles`). Evaluation reads v4 only. Policy adoption and validation follow 13 §13.6;
+there is no built-in migration, automatic translation, or compatibility evaluator.
 
 The checker owns ALL policy: recursive parsing and executable-part extraction
 (`07-command-parsing.md`), action-sensitive rule matching and verdict composition

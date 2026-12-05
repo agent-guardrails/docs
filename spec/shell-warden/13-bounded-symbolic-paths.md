@@ -1,17 +1,19 @@
 # 13 — Bounded symbolic paths and configuration v4
 
-Version 4.0 · 2026-12-01
+Version 4.1 · 2026-12-05
 
 Contract: https://github.com/agent-guardrails/docs/issues/67.
 Implementation: https://github.com/agent-guardrails/shell-warden/issues/84.
 Design and ADR: https://github.com/agent-guardrails/docs/pull/66.
+Adoption amendment: [ADR-0029](../../adr/0029-v4-without-built-in-migration.md),
+https://github.com/agent-guardrails/docs/issues/69.
 Schema: [configuration v4](../../schemas/shell-warden.config.v4.schema.json).
 
 ## 13.1 Scope and typed evidence
 
 The active checker MUST accept configuration v4 only. Letter v1 and verdict v3
-remain unchanged. Historical configuration v3 is migration input, never a second
-evaluation mode.
+remain unchanged. Historical configuration v3 is unsupported input, not a second
+evaluation mode or a built-in migration format.
 
 The guarantee is lexical expression confinement. The checker MUST NOT resolve
 variables, infer values from preceding assignments, execute submitted text, inspect
@@ -131,37 +133,26 @@ mismatch, can rule a restriction out. An applicable unknown ask/deny prevents
 automatic allow without becoming a deny vote. A conclusive deny dominates.
 Diagnostic truncation MUST NOT remove the uncertainty floor or its reason.
 
-## 13.6 Offline migration and upgrade ordering
+## 13.6 V4 policy adoption and validation
 
-`shell-warden --migrate-v3 FILE` is an explicit offline operation on one complete
-v3 policy. It MUST read no letter, modify no source file, and write only a complete
-validated v4 JSON document on success. Failure exits 2 with empty stdout.
-Comments/formatting need not survive; policy semantics and metadata MUST.
+The checker MUST load v4 policies directly and reject retired versions. It
+provides no built-in migration command or legacy transformation module.
 
-The transformation MUST retain allow `arguments.exact`, rename ask/deny and
-ordinary fallback-hint exact to prefix with the identical list, and retain every
-existing prefix. Only argument-sequence fields are renamed. In particular, an
-old ask exact `[]` becomes prefix `[]`, not a new empty-operand-only restriction.
+Owners MAY author v4 policies from scratch or convert an old policy manually or
+with an AI agent outside the checker. Such conversion is optional policy authoring,
+not a supported runtime operation or a guarantee of old-version verdict parity.
+Changing only the version number does not establish intended v4 behavior:
+whole-list `arguments.exact` and symbolic dollar selectors have different meanings
+from their historical v3 counterparts.
 
-Before transformation, the migrator MUST audit every `oneOf` entry and path-root
-selector whose interpretation changes. Any dollar-bearing legacy string MUST
-stop migration, reporting source file, profile/rule or redirect bundle, JSON
-pointer, and original value. It MUST NOT guess a symbolic permission or emit a
-usable partial policy. An owner may explicitly choose an equivalent escaped
-whole-value regex where available. Sequence strings and unrelated metadata stay
-literal.
-
-For disjoint policy sets, owners MUST migrate all inputs to staged files, validate
-each against v4 schema and Rust semantics, and validate the assembled set with
+For disjoint policy sets, owners MUST validate each policy against the v4 schema
+and Rust semantics, and validate the assembled set with
 `--validate-config --config ABSOLUTE_FILE ...` before activating any member.
 The validate-only operation MUST read no letter and return no verdict.
 Mixed versions, conflicts, and aggregate budget failures remain invalid.
 
-Before adding new allowances, verification MUST replay identical letters and cwd
-against pinned checker 0.7.0/original v3 policies and the new checker/migrated
-policies. Every command verdict and aggregate verdict MUST agree. Diagnostic
-placement may differ when exact length mismatch moves before coverage. Any
-verdict difference blocks the upgrade. New-grant batteries run only after parity.
+Verification MUST exercise the active v4 contract and intended policy decisions.
+A pinned old-checker build and differential migration replay are not required.
 
 ## 13.7 Reference profiles and verification
 

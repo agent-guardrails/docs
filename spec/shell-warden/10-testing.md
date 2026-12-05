@@ -168,16 +168,16 @@ https://github.com/agent-guardrails/docs/issues/51, MUST additionally verify:
   active verdict-v3 validation, Rust suites, formatting, Clippy, canonical
   fixtures, and schema/structural-grammar drift gates.
 
-The active v3 grammar snapshot includes `Profile`; lexical and basename-group semantic
+The active v4 grammar snapshot includes `Profile`; lexical and basename-group semantic
 checks are documented by the schema and exercised by the engine suites rather
 than represented as a second grammar or a compatibility mode.
 
-The active v3 full-config fixture manifest distinguishes schema validity
+The active v4 full-config fixture manifest distinguishes schema validity
 (`schemaValid`, defaulting to `valid`) from complete configuration validity
 (`valid`). The schema validator MUST check the former; release-binary
 conformance MUST check the latter. Basename groups, analyzer compatibility,
 bare-only export, and UTF-8 byte limits include schema-valid semantic rejections.
-Historical v2 fixtures and snapshots remain unchanged.
+Historical v2/v3 configuration fixtures and snapshots remain unchanged.
 
 Contextual-parameter cases MUST cover enrolled bare and absolute shell parents,
 independent parent/child grants, dynamic-code blocking, unsupported `env`

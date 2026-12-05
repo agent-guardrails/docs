@@ -35,7 +35,8 @@ only. Retired configuration or verdict input, missing or unknown versions, malfo
 fields, and semantic inconsistencies MUST fail closed through the existing
 configuration-error or checker-error path. There MUST NOT be a compatibility
 evaluator, response negotiation, implicit translation, downgrade, or fallback parser.
-Explicit offline configuration migration is defined in 13 §13.6.
+The checker provides no built-in migration; v4 policy adoption and validation are
+defined in 13 §13.6.
 
 The letter remains version 1 and contains no runtime environment values. Checker
 and hook retain the existing v3 response contract. These specifications and tests
