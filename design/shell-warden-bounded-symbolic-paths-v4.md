@@ -1,10 +1,13 @@
 # Design: bounded symbolic paths and configuration v4
 
-Status: Draft for review · 2026-12-01. This proposes the next configuration
+Status: Draft for review · amended 2026-12-05. This proposes the next configuration
 contract; none of the new syntax or semantics is claimed for checker 0.7.0.
 
 - Tracking: https://github.com/agent-guardrails/docs/issues/65
 - Decision: [ADR-0028](../adr/0028-bounded-symbolic-path-selectors.md)
+- Adoption amendment: [ADR-0029](https://github.com/agent-guardrails/docs/blob/8b6c0afe5c57aa02e21693db24e7096aff2075ce/adr/0029-v4-without-built-in-migration.md),
+  tracked by https://github.com/agent-guardrails/docs/issues/69. The owner removed
+  built-in migration and old-checker replay because the runtime has no real users.
 - Baseline: https://github.com/agent-guardrails/shell-warden/releases/tag/v0.7.0
 - Current contract: [configuration](../spec/shell-warden/06-engine-config.md),
 [parsing](../spec/shell-warden/07-command-parsing.md), and
@@ -107,7 +110,8 @@ parameter operators, additional dollar references, and command-substitution
 syntax in that form fail policy validation instead of falling back to literals.
 This first policy-expression grammar excludes dollar signs and backticks in its
 suffix. Ordinary strings not beginning with dollar remain literals.
-Existing literal `$` use is handled explicitly by migration, below.
+Owners converting old policies review existing literal `$` use against these
+semantics; the checker does not convert it.
 
 No separate template object or expression regex is introduced. String-valued
 selectors use this same compilation wherever the existing grammar exposes them;
@@ -380,52 +384,26 @@ parents, and basename slashes receive no allow from these profiles. Inherited
 runtime TMPDIR is not checked: the symbolic permission remains an expression
 guarantee, while explicit assignment substitution is independently uncovered.
 
-## 7. Behavior-preserving migration
+## 7. V4 policy adoption
 
-Provide an explicit offline migration operation, outside the active checker
-evaluation path. The old policy and pinned 0.7.0 checker remain inputs to the
-verification harness; they are not a second runtime mode of the new checker.
+The checker accepts v4 only, with no built-in migrator or compatibility evaluator.
+Owners can author v4 policies directly or optionally convert an older policy
+manually or with an AI agent. Conversion is outside the runtime and carries no
+guarantee of legacy verdict equivalence.
 
-| V3 construct | V4 migration |
-|---|---|
-| Allow `arguments.exact` | Retain exact and its list |
-| Ask/deny `arguments.exact` | Rename to prefix, retain list |
-| Ordinary fallbackHints `arguments.exact` | Rename to prefix, retain list |
-| Existing prefix | Retain prefix and its existing remainder where applicable |
+Review whole-list `arguments.exact`, including restrictive rules and fallback
+hints, and dollar-bearing selectors against the intended v4 policy. Merely
+changing the version number does not establish intended permissions.
 
-Transform only these argument sequence fields, not every key named exact.
-Preserve profile/rule IDs, actions, messages, order, grants, other selectors,
-and disjoint configuration assembly. In particular, migrate old ask exact `[]`
-to prefix `[]`. Intentionally changing it to v4 exact `[]` is a later,
-separately reviewed policy change.
+Validate policies against the v4 schema and Rust semantics. Use
+`--validate-config --config ABSOLUTE_FILE ...` for the complete assembled set
+before activation. Validation reads no letter and emits no verdict; mixed
+versions, conflicts, and aggregate budget failures remain invalid.
 
-Audit every selector whose string interpretation changes. The initial migrator
-stops on any dollar-bearing legacy string in those fields, naming source file,
-profile/rule or bundle, JSON pointer, and the original value. It emits no usable
-partial v4 policy. It never silently turns a literal into a parameter grant.
-An owner can explicitly preserve a literal through a whole-value escaped regex
-where that existing selector is equivalent, or choose another reviewed policy;
-the migrator does not guess. Unchanged literal argument sequences and unrelated
-metadata are not rewritten as expressions.
-
-After all inputs pass the audit, migrate the version and selectors, validate
-against v4 schema and Rust semantics, and validate assembled policies. No
-implicit translation, mixed v3/v4 assembly, or version-only checker swap exists.
-
-Run identical permission letters, with identical cwd, against:
-
-1. Checker 0.7.0 with the original v3 policy.
-2. The new checker with only the behavior-preserving migrated policy.
-
-Compare every command verdict and the aggregate letter verdict. Classification
-remains truthful; matched/rejected diagnostic placement may differ because exact
-length mismatch is now detected before allow coverage. Do not require byte-equal
-diagnostic envelopes. Include deny `exact: ["remove"]` with `remove target`,
-ask exact `[]`, fallback hints, empty operands, and existing parameter grants.
-Any verdict difference blocks acceptance and is investigated before new grants.
-
-Only after that gate, add the new reference-profile allowances and run a separate
-battery. Never use newly allowed commands to excuse a migration difference.
+Verify native v4 policy decisions and reference-profile allowances with the
+current checker. Pinned old-checker builds and migration differential replay are
+not adoption or release gates. Historical schemas and verification remain
+provenance.
 
 ## 8. Acceptance and drift protection
 
@@ -462,7 +440,7 @@ Also cover:
 - `-p "$TMPDIR/"`, root escape, sibling prefixes, normalized traversal, too few X,
   unapproved names, `-u`, `-t`, and the relative-template case with cwd inside tmp.
 - Empty lists versus an empty quoted argument, exact/prefix for all actions,
-  vacuous remainder coverage, and fallback-hint migration.
+  vacuous remainder coverage, and native v4 fallback-hint predicates.
 - Unknown absolute/different-variable path comparisons, outside of unknown,
   an applicable restrictive ask floor, a conclusively false restriction,
   known deny dominance, and truncation retaining uncertainty.
@@ -482,15 +460,15 @@ One coordinated implementation change updates:
 | Canonical docs | Promote accepted behavior into configuration, parsing, contextual-parameter, processing, and security specifications. |
 | Schema and vectors | Add config v4, closed selector arms and validation fixtures; preserve historical v3 and unchanged letter/verdict versions. |
 | Rust | Update `evidence.rs`, `options.rs`, `pipeline.rs`, `matcher.rs`, `grammar.rs`, and `config.rs`; reuse parameter recognition without expanding supported shell syntax. |
-| Policy tooling | Update `examples/configs/policy-builder.cjs`, reference policy, explicit migration, and `verdict-battery.cjs`. |
-| Conformance | Keep schema generation, Rust grammar/loader checks, mirrored vectors, real-checker batteries, and migration comparison aligned on one active version. |
-| Integration/docs | Validate real emitted v3 verdicts through the existing consumer; document upgrade ordering and expression-only guarantees. |
+| Policy tooling | Update `examples/configs/policy-builder.cjs`, reference policy, complete-set validation, and `verdict-battery.cjs`. |
+| Conformance | Keep schema generation, Rust grammar/loader checks, mirrored vectors, and real-checker batteries aligned on v4. |
+| Integration/docs | Validate real emitted v3 verdicts through the existing consumer; document policy adoption and expression-only guarantees. |
 
 Do not broaden this change into unrelated fixes for
 https://github.com/agent-guardrails/docs/issues/36 or
 https://github.com/agent-guardrails/shell-warden/issues/54. Their current behavior
-is evidence for the migration battery; any additional behavior change needs an
-explicit decision rather than being hidden in migration.
+is outside this adoption amendment; any additional behavior change needs an
+explicit decision.
 
 ## 9. Delivery gates
 
@@ -504,7 +482,7 @@ https://github.com/orgs/agent-guardrails/projects/1/views/4, not in a second roa
 3. Before closing the design ticket, make all unfinished follow-ups native
    blockers of https://github.com/agent-guardrails/.github/issues/51 and
    https://github.com/agent-guardrails/docs/issues/59.
-4. Accept behavior-preserving differential replay before new-grant batteries.
+4. Pass native v4 conformance, policy batteries, and existing-consumer checks.
 5. Complete review and required checks before release or policy deployment.
 
 Design completion alone does not unblock MCP or claim a checker implementation.
