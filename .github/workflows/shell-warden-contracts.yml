@@ -6,7 +6,7 @@ on:
       - "schemas/**"
       - "scripts/**"
       - "spec/shell-warden/**"
-      - ".github/workflows/shell-warden-v3.yml"
+      - ".github/workflows/shell-warden-contracts.yml"
   workflow_dispatch:
 
 permissions:
