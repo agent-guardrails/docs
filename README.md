@@ -29,6 +29,10 @@ Knowledge base for the organization's projects: **decisions**, **specifications*
 
 ## Decisions index
 
+Configuration v4 adoption follows [ADR-0029](adr/0029-v4-without-built-in-migration.md),
+which supersedes the built-in migration and old-checker replay requirements of
+[ADR-0028](https://github.com/agent-guardrails/docs/blob/9213a2df4e420e51f4287ecedc502f0f0ff3e299/adr/0028-bounded-symbolic-path-selectors.md).
+
 | ADR | Decision | Status |
 |---|---|---|
 | [0001](adr/0001-fail-closed-degradation.md) | Fail-closed degradation (`onEngineError ∈ {ask, deny}`, never allow) | Accepted |
@@ -56,7 +60,6 @@ Knowledge base for the organization's projects: **decisions**, **specifications*
 | [0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md) | Shell Warden verdict v2 only | Accepted, current decision |
 | [0024](https://github.com/agent-guardrails/docs/blob/main/adr/0024-disjoint-shell-warden-config-assembly.md) | Disjoint explicit shell-warden configuration assembly | Accepted, current decision |
 | [0025](https://github.com/agent-guardrails/docs/blob/main/adr/0025-explicit-same-name-executable-spellings.md) | Exact executable lists with same-name installation paths | Accepted design; implementation pending |
-| [0029](adr/0029-v4-without-built-in-migration.md) | Adopt config v4 without built-in migration or an old-checker replay gate | Accepted; supersedes the migration requirements of 0028 |
 
 ## Conventions
 
