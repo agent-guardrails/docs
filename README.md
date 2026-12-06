@@ -7,7 +7,7 @@ Knowledge base for the organization's projects: **decisions**, **specifications*
 
 | Path | Genre | Rules |
 |---|---|---|
-| [`adr/`](adr/) | Architecture Decision Records | One decision per file. MADR structure (Status / Context / Decision Drivers / Considered Options / Decision / Consequences). Numbered, immutable — a changed decision is a new ADR with "Supersedes". |
+| [`adr/`](adr/) | Architecture Decision Records | One decision per file. MADR structure (Status / Context / Decision Drivers / Considered Options / Decision / Consequences). Proposed records may change before merge; accepted, merged decisions are immutable and changed through a new ADR with "Supersedes". |
 | [`spec/`](spec/) | Specifications | Normative contracts (RFC 2119 MUST/SHOULD). One directory per product family. |
 | [`schemas/`](schemas/) | Machine-readable contract | JSON Schema drafts referenced by implementations. |
 | `design/` | Design drafts | Added only when the work enters the roadmap; promoted to `spec/` when accepted. |
@@ -29,9 +29,9 @@ Knowledge base for the organization's projects: **decisions**, **specifications*
 
 ## Decisions index
 
-Configuration v4 adoption follows [ADR-0029](adr/0029-v4-without-built-in-migration.md),
-which supersedes the built-in migration and old-checker replay requirements of
-[ADR-0028](https://github.com/agent-guardrails/docs/blob/9213a2df4e420e51f4287ecedc502f0f0ff3e299/adr/0028-bounded-symbolic-path-selectors.md).
+The [configuration v4 design](design/shell-warden-bounded-symbolic-paths-v4.md)
+and [ADR-0028](adr/0028-bounded-symbolic-path-selectors.md) cover bounded symbolic
+paths and direct v4 adoption without a built-in migrator or old-checker replay gate.
 
 | ADR | Decision | Status |
 |---|---|---|
@@ -60,6 +60,7 @@ which supersedes the built-in migration and old-checker replay requirements of
 | [0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md) | Shell Warden verdict v2 only | Accepted, current decision |
 | [0024](https://github.com/agent-guardrails/docs/blob/main/adr/0024-disjoint-shell-warden-config-assembly.md) | Disjoint explicit shell-warden configuration assembly | Accepted, current decision |
 | [0025](https://github.com/agent-guardrails/docs/blob/main/adr/0025-explicit-same-name-executable-spellings.md) | Exact executable lists with same-name installation paths | Accepted design; implementation pending |
+| [0028](adr/0028-bounded-symbolic-path-selectors.md) | Shared selectors and direct configuration v4 adoption | Proposed |
 
 ## Conventions
 

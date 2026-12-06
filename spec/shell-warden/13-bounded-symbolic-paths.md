@@ -4,9 +4,10 @@ Version 4.1 · 2026-12-05
 
 Contract: https://github.com/agent-guardrails/docs/issues/67.
 Implementation: https://github.com/agent-guardrails/shell-warden/issues/84.
-Design and ADR: https://github.com/agent-guardrails/docs/pull/66.
-Adoption amendment: [ADR-0029](../../adr/0029-v4-without-built-in-migration.md),
-https://github.com/agent-guardrails/docs/issues/69.
+Design: [bounded symbolic paths and configuration v4](../../design/shell-warden-bounded-symbolic-paths-v4.md).
+Decision, including v4 adoption: [ADR-0028](../../adr/0028-bounded-symbolic-path-selectors.md).
+Combined review: https://github.com/agent-guardrails/docs/pull/68.
+Adoption tracking: https://github.com/agent-guardrails/docs/issues/69.
 Schema: [configuration v4](../../schemas/shell-warden.config.v4.schema.json).
 
 ## 13.1 Scope and typed evidence

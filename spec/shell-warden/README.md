@@ -9,7 +9,7 @@ The active configuration v4 / verdict v3 contract is governed by
 [12 — Contextual parameters](12-contextual-parameters.md) and
 [13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Retired schemas remain
 historical provenance; no alternate runtime reader or fallback is supported.
-V4 adoption follows [ADR-0029](../../adr/0029-v4-without-built-in-migration.md):
+V4 semantics and adoption follow [ADR-0028](../../adr/0028-bounded-symbolic-path-selectors.md):
 old-policy conversion is optional owner work, with no built-in migrator.
 The earlier v2-only transition was governed by
 [ADR-0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md),
