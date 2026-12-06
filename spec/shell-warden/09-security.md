@@ -1,6 +1,7 @@
 # 09 — Security: Trust Model, Invariants, Fail-Closed Matrix
 
-Version 3.1 · 2026-11-24 · Active v3 invariants follow
+Version 4.0 · 2026-12-01 · Bounded expression/path invariants additionally follow
+[13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Contextual invariants follow
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
 [12 — Contextual parameters](12-contextual-parameters.md). The earlier v2-only transition followed
 [ADR-0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md) and
@@ -35,9 +36,9 @@ and https://github.com/agent-guardrails/docs/issues/51.
 | I7 | Exact conformance: the hook accepts only `shell-warden.verdict.v3` and verifies invocation echo, positional command coverage, legal tuples, deny message, full/truncated diagnostics and uncertainty coherence, emitted allow proof, winning-rule attribution, aggregate consistency, and caps. Retired v1/v2, unknown fields, wrong types, or any invariant failure ⇒ `onCheckerError`. |
 | I8 | Optional sha256 pinning of the checker binary; mismatch ⇒ refuse to spawn |
 | I9 | Hook caches `allow` verdicts only, hook-configured TTL; denies never cached; uncached checks always see the current rules file (checker re-reads per spawn) |
-| I10 | Allow originates only from complete or supported parameter evidence, full coverage, matching rule-local context grants, and no restrictive uncertainty floor (12 §§12.3–12.5). Parameter source text is not a runtime value or proof of confinement. Opaque/invalid/limit failures cannot allow. |
+| I10 | Allow originates only from complete or supported parameter evidence, full coverage, matching rule-local context grants, and no restrictive uncertainty floor (12 §§12.3–12.5). Symbolic matching proves lexical expression confinement only, never runtime value, absolute location, or symlink identity (13). Opaque/invalid/limit failures cannot allow. |
 | I11 | Checker error text is logged, never injected into prompts; prompt messages come from rule `message` templates with allowlisted context interpolation only |
-| I12 | Every participating part must independently qualify. Every observed argument, option value, assignment destination/kind/occurrence, redirect, tracked unresolved path, fact, and nested part requires coverage. Parameter values require their rule's context grant and explicit value-independent coverage; no unresolved item may be dropped. |
+| I12 | Every participating part must independently qualify. Every observed argument, option value, assignment destination/kind/occurrence, redirect, tracked unresolved path, fact, and nested part requires coverage. Parameter values require their rule's context grant and definite symbolic or explicit value-independent coverage; no unresolved item may be dropped. |
 | I13 | Redirect policies are coverage infrastructure, never votes: the effective redirect policy covers only redirect structure and redirect-target coordinates, cannot rescue an allow that fails any other dimension, and `match.redirects` (plus redirect-coordinate `match.paths`) is invalid on allow. Local deny/ask votes remain dominant under the fixed lattice |
 | I14 | Reordering does not change selection, resolved policies, or votes. Adding allow MUST NOT lower an established restrictive vote or uncertainty floor. A first qualifying allow may replace a bare default ask; failed unknown allow proofs do not veto other allows. No priority/refinement/first-match semantics exist. |
 | I15 | Catalog closure without I/O: analyzer compatibility, fact names, redirect operators, target kinds, relations, option arities, and different-name basename groups are implementation-owned closed tables. Operators explicitly enroll exact installation spellings; basename recognition MUST NOT enroll paths. Every wrapper parent and child requires independent exact selection and full coverage. Validation and evidence production perform no filesystem, PATH, or network lookup and make no binary-identity claim |
@@ -46,6 +47,7 @@ and https://github.com/agent-guardrails/docs/issues/51.
 | I18 | Retired responses, absent/unknown/non-string/malformed protocol, failed v3 schema or semantics, impossible tuples, or inconsistent aggregates MUST use `onCheckerError` with no fallback. Only static/argv and parameter/expression may allow. |
 | I19 | Closed full/truncated v3 diagnostics use stable reasons and evidence anchors. Full facts require `uncertain`, including when empty. Parameter commands require facts; every full allow needs an emitted qualified allow vote. Winning `ruleId` comes only from a real winning vote, never uncertainty. Parser/library text is not exposed. |
 | I20 | A potentially applicable unknown ask/deny predicate establishes a part-local ask floor before aggregation and diagnostic truncation. `predicate-unknown` and responsible full predicate coordinates preserve the reason without claiming an unproven matched deny. A known false conjunct or true alternative remains decisive; a conclusive deny still dominates. |
+| I21 | Symbolic path comparison requires equal variable identities and no above-root escape. Different-symbolic and symbolic/absolute roots remain unknown, including outside. Path glob is whole-normalized-path, bounded to 4096-byte patterns/subjects, non-backtracking, and cannot grant an expansion context. |
 
 ## 9.3 Threat model (selected vectors)
 

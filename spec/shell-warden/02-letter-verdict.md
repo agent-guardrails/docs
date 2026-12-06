@@ -252,7 +252,7 @@ release-test evidence.
 ## 2.10 Active verdict v3 envelope and validation
 
 The checker MUST emit only the exact `shell-warden.verdict.v3` envelope. The
-letter remains version 1. Active schemas are configuration v3 and verdict v3;
+letter remains version 1. Active schemas are configuration v4 and verdict v3;
 retired configuration/response versions MUST fail closed, without another
 evaluator or parser.
 

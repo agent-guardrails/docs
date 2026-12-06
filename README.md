@@ -7,7 +7,7 @@ Knowledge base for the organization's projects: **decisions**, **specifications*
 
 | Path | Genre | Rules |
 |---|---|---|
-| [`adr/`](adr/) | Architecture Decision Records | One decision per file. MADR structure (Status / Context / Decision Drivers / Considered Options / Decision / Consequences). Numbered, immutable — a changed decision is a new ADR with "Supersedes". |
+| [`adr/`](adr/) | Architecture Decision Records | One decision per file. MADR structure (Status / Context / Decision Drivers / Considered Options / Decision / Consequences). Proposed records may change before merge; accepted, merged decisions are immutable and changed through a new ADR with "Supersedes". |
 | [`spec/`](spec/) | Specifications | Normative contracts (RFC 2119 MUST/SHOULD). One directory per product family. |
 | [`schemas/`](schemas/) | Machine-readable contract | JSON Schema drafts referenced by implementations. |
 | `design/` | Design drafts | Added only when the work enters the roadmap; promoted to `spec/` when accepted. |
@@ -22,12 +22,16 @@ Knowledge base for the organization's projects: **decisions**, **specifications*
 
 | Product | Spec | Schemas |
 |---|---|---|
-| `shell-warden` (decision binary) + `opencode-shell-warden-hook` (OpenCode V2 thin hook) | [`spec/shell-warden/`](https://github.com/agent-guardrails/docs/blob/main/spec/shell-warden/README.md) | [`schemas/shell-warden.letter.v1.schema.json`](https://github.com/agent-guardrails/docs/blob/main/schemas/shell-warden.letter.v1.schema.json), historical [`schemas/shell-warden.verdict.v1.schema.json`](https://github.com/agent-guardrails/docs/blob/main/schemas/shell-warden.verdict.v1.schema.json), active [`schemas/shell-warden.verdict.v2.schema.json`](https://github.com/agent-guardrails/docs/blob/main/schemas/shell-warden.verdict.v2.schema.json), [`schemas/shell-warden.config.v2.schema.json`](https://github.com/agent-guardrails/docs/blob/main/schemas/shell-warden.config.v2.schema.json) |
+| `shell-warden` (decision binary) + `opencode-shell-warden-hook` (OpenCode V2 thin hook) | [`spec/shell-warden/`](https://github.com/agent-guardrails/docs/blob/main/spec/shell-warden/README.md) | Active: [letter v1](schemas/shell-warden.letter.v1.schema.json), [verdict v3](schemas/shell-warden.verdict.v3.schema.json), [config v4](schemas/shell-warden.config.v4.schema.json); earlier schemas are historical |
 | `pr-review` (auditable pull request review workflow) | [`spec/pr-review/`](spec/pr-review/README.md) | [`schemas/pr-review-bundle.v1.schema.json`](schemas/pr-review-bundle.v1.schema.json), [`schemas/pr-review-findings.v1.schema.json`](schemas/pr-review-findings.v1.schema.json) |
 | `shell-legible` (readability gate, standalone binary) + `opencode-shell-legible-hook` (planned) | — | — |
 | `agent-skills` (public portable Agent Skills pack) | [`spec/agent-skills/`](spec/agent-skills/README.md) | [`schemas/agent-skills-catalog.v1.schema.json`](schemas/agent-skills-catalog.v1.schema.json) |
 
 ## Decisions index
+
+The [configuration v4 design](design/shell-warden-bounded-symbolic-paths-v4.md)
+and [ADR-0028](adr/0028-bounded-symbolic-path-selectors.md) cover bounded symbolic
+paths and direct v4 adoption without a built-in migrator or old-checker replay gate.
 
 | ADR | Decision | Status |
 |---|---|---|
@@ -56,6 +60,7 @@ Knowledge base for the organization's projects: **decisions**, **specifications*
 | [0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md) | Shell Warden verdict v2 only | Accepted, current decision |
 | [0024](https://github.com/agent-guardrails/docs/blob/main/adr/0024-disjoint-shell-warden-config-assembly.md) | Disjoint explicit shell-warden configuration assembly | Accepted, current decision |
 | [0025](https://github.com/agent-guardrails/docs/blob/main/adr/0025-explicit-same-name-executable-spellings.md) | Exact executable lists with same-name installation paths | Accepted design; implementation pending |
+| [0028](adr/0028-bounded-symbolic-path-selectors.md) | Shared selectors and direct configuration v4 adoption | Accepted on merge |
 
 ## Conventions
 
