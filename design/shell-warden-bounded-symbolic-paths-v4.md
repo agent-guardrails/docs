@@ -1,7 +1,8 @@
 # Design: bounded symbolic paths and configuration v4
 
-Status: Draft for review · consolidated 2026-12-06. This proposes the next configuration
-contract; none of the new syntax or semantics is claimed for checker 0.7.0.
+Status: Accepted on merge · 2026-12-06. The normative contract is
+[bounded symbolic paths and configuration v4](../spec/shell-warden/13-bounded-symbolic-paths.md);
+none of the new syntax or semantics is claimed for checker 0.7.0.
 
 - Tracking: https://github.com/agent-guardrails/docs/issues/65
 - Decision: [ADR-0028](../adr/0028-bounded-symbolic-path-selectors.md)

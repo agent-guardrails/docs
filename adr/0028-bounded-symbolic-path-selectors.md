@@ -1,6 +1,6 @@
 # 0028, Shared selectors and direct configuration v4 adoption
 
-* **Status:** Proposed
+* **Status:** Accepted (2026-12-06; effective on merge)
 * **Tracking:** https://github.com/agent-guardrails/docs/issues/65
 * **Contract:** https://github.com/agent-guardrails/docs/issues/67
 * **Adoption:** https://github.com/agent-guardrails/docs/issues/69
