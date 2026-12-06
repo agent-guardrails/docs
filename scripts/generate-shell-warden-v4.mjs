@@ -35,6 +35,7 @@ schema.title = "Shell Warden configuration v4";
 schema.$comment = "Bounded symbolic expressions, anchored path glob, and whole-list exact. Historical v3 is not an active evaluation mode.";
 const d = schema.$defs;
 d.Config.properties.version.const = 4;
+d.Config.description = d.Config.description.replace("v2 policy document", "v4 policy document");
 const name = "[A-Za-z_][A-Za-z0-9_]{0,127}";
 const reference = `\\$(?:${name}(?![A-Za-z0-9_])|\\{${name}\\})`;
 const end = "(?![\\s\\S])";
@@ -116,8 +117,14 @@ for (const arm of ["exact", "within", "outside", "glob"]) {
   ]) {
     vector(`path-${arm}-${name}`, valid, (_c, r) => {
       r.match.arguments.remainder.each = { path: { [arm]: root } };
-      r.match.paths.all[0] = { coordinate: r.match.paths.all[0].coordinate, [arm]: root };
+      if (valid)
+        r.match.paths.all[0] = { coordinate: r.match.paths.all[0].coordinate, [arm]: root };
     }, schemaValid);
+    if (!valid) {
+      vector(`path-policy-${arm}-${name}`, false, (_c, r) => {
+        r.match.paths.all[0] = { coordinate: r.match.paths.all[0].coordinate, [arm]: root };
+      }, schemaValid);
+    }
   }
 }
 vector("mixed-glob-path", false, (_c, r) => {

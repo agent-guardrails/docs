@@ -2159,7 +2159,7 @@
     },
     "Config": {
       "type": "object",
-      "description": "One complete, independently valid v2 policy document. Repeatable --config assembles disjoint profile IDs and executable spellings, requires equal decoded defaults, and shares redirect-policy names only for identical decoded definitions. Rule and hint IDs remain profile-local. Cross-file references are not supported.",
+      "description": "One complete, independently valid v4 policy document. Repeatable --config assembles disjoint profile IDs and executable spellings, requires equal decoded defaults, and shares redirect-policy names only for identical decoded definitions. Rule and hint IDs remain profile-local. Cross-file references are not supported.",
       "$comment": "Input-set constraints (canonical-path uniqueness, source conflicts, aggregate budgets, atomic activation) require checker semantic validation; this schema validates each individual document. See spec/shell-warden/06-engine-config.md section 6.1.1 and ADR-0024.",
       "required": [
         "version",
