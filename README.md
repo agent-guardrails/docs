@@ -61,6 +61,7 @@ paths and direct v4 adoption without a built-in migrator or old-checker replay g
 | [0024](https://github.com/agent-guardrails/docs/blob/main/adr/0024-disjoint-shell-warden-config-assembly.md) | Disjoint explicit shell-warden configuration assembly | Accepted, current decision |
 | [0025](https://github.com/agent-guardrails/docs/blob/main/adr/0025-explicit-same-name-executable-spellings.md) | Exact executable lists with same-name installation paths | Accepted design; implementation pending |
 | [0028](adr/0028-bounded-symbolic-path-selectors.md) | Shared selectors and direct configuration v4 adoption | Accepted on merge |
+| [0029](adr/0029-positional-range-predicates.md) | Existential negation over shared positional coordinates ([design](design/shell-warden-positional-range-predicates.md)) | Proposed |
 
 ## Conventions
 
