@@ -36,7 +36,7 @@ boundaries; action-dependent reinterpretation of allow coverage would be unsafe.
 ## Decision Outcome
 
 Use `{ "anyNot": { "coordinate": { "index": 1, "remainder": true },
-"value": { "regex": "/(?:.|\\n)*" } }` inside an ordinary arguments matcher.
+"value": { "regex": "/(?:.|\\n)*" } } }` inside an ordinary arguments matcher.
 Select one index or its inclusive suffix; existentially reduce the negation of
 each existing token comparison. Empty selections are NoMatch; negation preserves
 Unknown; any definite mismatch is Match. The existing restrictive ask floor and
