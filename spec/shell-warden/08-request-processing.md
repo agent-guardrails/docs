@@ -66,6 +66,11 @@ emits its vote.
 All value/path predicates and coverage MUST use the shared typed comparison in
 13 §13.1–13.4. `arguments.exact` checks whole-list length before values for every
 action and fallback hint. Universal remainder coverage MUST NOT imply existence.
+`arguments.anyNot` selects one positional index or its inclusive suffix after
+option parsing, then existentially combines negated shared token comparisons
+(06 §6.6.1). Empty selection is no-match; unknown comparisons remain unknown
+under negation. This ordinary predicate is not allow coverage and introduces no
+command-specific analyzer or new path evidence.
 Successful symbolic matches preserve parameter classification and do not resolve
 runtime paths. Ordinary unknown composition and restrictive floors remain in force.
 

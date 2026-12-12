@@ -32,7 +32,7 @@ function emit(relative, value) {
 const schema = read("schemas/shell-warden.config.v3.schema.json");
 schema.$id = schema.$id.replace(".v3.", ".v4.");
 schema.title = "Shell Warden configuration v4";
-schema.$comment = "Bounded symbolic expressions, anchored path glob, and whole-list exact. Historical v3 is not an active evaluation mode.";
+schema.$comment = "Bounded symbolic expressions, anchored path glob, whole-list exact, and positional anyNot. Historical v3 is not an active evaluation mode.";
 const d = schema.$defs;
 d.Config.properties.version.const = 4;
 d.Config.description = d.Config.description.replace("v2 policy document", "v4 policy document");
@@ -70,6 +70,19 @@ for (const key of ["PathPolicy", "NonRedirectPathPolicy", "RedirectPathPolicy"])
   d[key].oneOf.push({ required: ["glob"] });
 }
 d.ExpansionPermissions.properties.optionValues.description = "Rule-local syntactic context grant. Every typed option value and declared path coordinate still requires independent coverage; symbolic selectors never resolve environment values.";
+d.PositionalCoordinate.properties.index.maximum = 4294967295;
+d.PositionalCoordinate.description = "Zero-based positional index after option parsing; remainder:true selects the inclusive suffix. An out-of-range index selects nothing.";
+d.ArgumentValueTest = {
+  type: "object", required: ["coordinate", "value"], additionalProperties: false,
+  properties: {
+    coordinate: { $ref: "#/$defs/PositionalCoordinate" },
+    value: { $ref: "#/$defs/TokenSelector" },
+  },
+};
+d.ArgumentsMatcher.properties.anyNot = {
+  $ref: "#/$defs/ArgumentValueTest",
+  description: "At least one selected positional value fails the selector. Empty selection is no-match; negation preserves unknown. Ordinary predicates only, never allow coverage.",
+};
 emit("schemas/shell-warden.config.v4.schema.json", schema);
 
 const fixtures = [];
@@ -132,5 +145,68 @@ vector("mixed-glob-path", false, (_c, r) => {
 });
 vector("mixed-glob-coverage", false, (_c, r) => { r.match.paths.all[0].glob = "$HOME/*"; });
 vector("glob-null", false, (_c, r) => { r.match.arguments.remainder.each = { path: { glob: null } }; });
+
+// Each vector uses the ordinary matcher entry point, not allow coverage.
+function anyNotVector(name, valid, mutate, schemaValid = valid) {
+  vector(`arguments-any-not-${name}`, valid, (c, r) => {
+    r.id = "restriction";
+    r.action = "deny";
+    r.message = "A selected argument fails the required value selector.";
+    delete r.expansions;
+    r.match = { arguments: {
+      anyNot: { coordinate: { index: 1, remainder: true }, value: { regex: "/(?:.|\\n)*" } },
+    } };
+    mutate(c, r, r.match.arguments.anyNot);
+  }, schemaValid);
+}
+anyNotVector("suffix", true, () => {});
+anyNotVector("single", true, (_c, _r, t) => { t.coordinate = { index: 0 }; });
+anyNotVector("explicit-single", true, (_c, _r, t) => { t.coordinate.remainder = false; });
+anyNotVector("max-index", true, (_c, _r, t) => { t.coordinate.index = 4294967295; });
+anyNotVector("ask", true, (_c, r) => { r.action = "ask"; });
+anyNotVector("hint", true, (c, r) => {
+  c.profiles[0].fallbackHints = [{ id: "hint", message: r.message, match: r.match }];
+  c.profiles[0].rules = [];
+});
+anyNotVector("conjunctive-prefix", true, (_c, r) => { r.match.arguments.prefix = ["pattern"]; });
+anyNotVector("conjunctive-exact", true, (_c, r) => { r.match.arguments.exact = ["pattern", "relative"]; });
+anyNotVector("conjunctive-contains", true, (_c, r) => { r.match.arguments.containsAny = ["relative*"]; });
+for (const [name, value] of [
+  ["any", { any: true }], ["one-of", { oneOf: ["literal", "$HOME/a"] }],
+  ["path", { path: { within: "/work" } }], ["path-glob", { path: { glob: "$HOME/*" } }],
+]) anyNotVector(name, true, (_c, _r, t) => { t.value = value; });
+for (const [name, coordinate] of [
+  ["missing-index", {}], ["negative-index", { index: -1 }],
+  ["fractional-index", { index: 0.5 }], ["overflow-index", { index: 4294967296 }],
+  ["string-index", { index: "1" }], ["null-index", { index: null }],
+  ["null-remainder", { index: 0, remainder: null }],
+  ["unknown-coordinate", { index: 0, end: 2 }],
+]) anyNotVector(name, false, (_c, _r, t) => { t.coordinate = coordinate; });
+for (const field of ["coordinate", "value"]) {
+  anyNotVector(`missing-${field}`, false, (_c, _r, t) => { delete t[field]; });
+  anyNotVector(`null-${field}`, false, (_c, _r, t) => { t[field] = null; });
+}
+for (const [name, value, schemaValid = false] of [
+  ["empty-selector", {}], ["null-regex", { regex: null }],
+  ["mixed-selector", { any: true, regex: ".*" }],
+  ["false-any", { any: false }], ["empty-one-of", { oneOf: [] }],
+  ["duplicate-one-of", { oneOf: ["x", "x"] }],
+  ["invalid-expression", { oneOf: ["$HOME/$OTHER"] }],
+  ["relative-path", { path: { within: "relative" } }],
+  ["lookaround", { regex: "(?!/).*" }],
+  ["invalid-regex", { regex: "[" }, true],
+]) anyNotVector(name, false, (_c, _r, t) => { t.value = value; }, schemaValid);
+anyNotVector("null", false, (_c, r) => { r.match.arguments.anyNot = null; });
+anyNotVector("unknown-field", false, (_c, _r, t) => { t.quantifier = "any"; });
+anyNotVector("ordinary-remainder", false, (_c, r) => {
+  r.match.arguments.remainder = { each: { any: true } };
+});
+anyNotVector("exact-and-prefix", false, (_c, r) => {
+  r.match.arguments.exact = [];
+  r.match.arguments.prefix = [];
+}, true);
+vector("arguments-any-not-on-allow", false, (_c, r) => {
+  r.match.arguments.anyNot = { coordinate: { index: 0 }, value: { regex: ".*" } };
+});
 emit(prefix + "manifest.json", { fixtures });
 console.log(`${check ? "Verified" : "Generated"} ${files} v4 artifacts`);

@@ -221,6 +221,7 @@ permission to another rule or configuration file.
 | option occurrences | Matched by canonical option ID. Every occurrence and every one of its values remains a separate evidence item; repeated options are never collapsed to first/last. |
 | `arguments.exact` / `arguments.prefix` | Exact is whole-list equality for every action and hint, with length checked first. Prefix matches the listed beginning; allow prefix additionally needs remainder coverage. Sequence strings stay literal (13 §13.5). |
 | `arguments.containsAny` | **∃ token × ∃ glob** — some positional token matches some listed glob. Ask/deny only. |
+| `arguments.anyNot` | **∃ selected positional token** that fails one token selector; empty selection is no-match and negation preserves unknown (§6.6.1). Ordinary predicates only. |
 | `raw` | Glob on the part's raw text (OpenCode-compatible): `*` = zero+ chars including spaces; `?` = one char; a trailing `" *"` also matches the bare command. Ask/deny only. |
 | occurrence selectors | `"all"` or a positive 1-based occurrence number. |
 | string-value selector | Exactly one of `{ "any": true }`, `{ "oneOf": [expression, ...] }`, or `{ "regex": pattern }`. Nonempty, duplicate-free oneOf compiles literal/symbolic expressions (13 §13.2). Regex remains whole-value known-value-only `re2-v1`. |
@@ -234,7 +235,7 @@ empty.
 
 | Dimension | Type (v4, wire names) | Ordinary meaning |
 |---|---|---|
-| `arguments` | `exact` / `prefix` (anchored sequences), `containsAny` | as §6.5; an explicit `remainder` is an allow-only form and MUST be rejected on ask/deny |
+| `arguments` | `exact` / `prefix` (anchored sequences), `containsAny`, `anyNot` | as §6.5 and §6.6.1; an explicit `remainder` is an allow-only form and MUST be rejected on ask/deny |
 | `options` | `presentAll`, `presentAny`, `absentAll` (canonical ID lists), `values` (map ID → `TokenSelector`) | presence tests over canonical IDs; `values` holds when any occurrence value satisfies its selector; every referenced ID MUST be a declared profile option; `none: true` requires no option at all and excludes presence/value conditions (the `allowed` coverage form is allow-only) |
 | `environment` | `none` \| `any` \| `all` of `EnvironmentTest` (`name`, optional string-value `value`, `prefix`, `occurrence`) | exactly one of `none`/`any`/`all`; `any` = ∃ assignment × ∃ test, `all` = ∀ assignment ∃ test; `prefix: true` selects prefix assignments, `false` selects declarations |
 | `redirects` | `none` \| `any` \| `all` of `RedirectTest` (`operator`, `sourceFd`, `targetKind`, `occurrence`) | omitted dimensions are unconstrained; target kinds are `literalPath`, `parameterPath`, and `fd`; `redirects` is invalid on allow (§6.7) |
@@ -243,6 +244,63 @@ empty.
 | `nestedParts` | `none` \| `any` \| `all` of `NestedPartTest` (`relation`, `occurrence`, `profile`, `classification`, `verdict`) | exactly one of `none`/`any`/`all`; relation is the hyphenated closed wire enum; `profile` is a declared profile id or `"none"` |
 | `classification` | one of `complete` \| `parameter` \| `opaque` \| `invalid` | the part's structural evidence state equals (07 §7.3), independently of rule grants |
 | `raw` | string glob | the part's raw text matches; ask/deny only — MUST be rejected on allow |
+
+### 6.6.1 Positional-range value failures
+
+Ordinary argument matchers, including fallback hints, MAY contain:
+
+```json
+{
+  "anyNot": {
+    "coordinate": { "index": 1, "remainder": true },
+    "value": { "regex": "/(?:.|\\n)*" }
+  }
+}
+```
+
+`anyNot` MUST contain exactly `coordinate` (a positional coordinate) and `value`
+(a token selector, §6.5). It MUST NOT appear on allow. The existing token selector
+validation and comparison semantics apply to every arm, not only regex.
+
+The index is zero-based in the ordered positional list after option parsing,
+excluding the executable head, parsed options, and all their consumed values.
+It MUST be an integer from 0 through 4294967295. With omitted or false `remainder`,
+the coordinate selects only that index, if present. With `remainder: true`, it
+selects the inclusive suffix starting at that index. Indexes at or beyond the
+list length select nothing. These are the same coordinates used by argument
+path sources; selecting a token here does not require or create path evidence.
+
+The predicate MUST existentially combine the negated shared token comparisons:
+any definite failure is match; all definite successes are no-match; otherwise
+the result is unknown (12 §12.5). The empty selection MUST be no-match, while an
+empty string token remains an observed value. A known mismatch dominates unknown
+comparisons regardless of token order. Other argument conditions and match
+dimensions remain conjunctive; `exact` and `prefix` remain mutually exclusive.
+An ordinary `arguments.remainder` MUST be rejected even alongside `anyNot`.
+
+No-match grants no permission. An applicable unknown deny/ask predicate retains
+the restrictive ask floor, not a matched vote; a conclusive deny still dominates.
+Invalid selectors, regexes, coordinates, unknown fields, or explicit nulls MUST
+fail configuration loading.
+
+For `rg pattern PATH…`, human “second positional onward” maps to index 1. For
+`rg -e pattern PATH…`, declare the arity-one option `regexp` with aliases `-e`
+and `--regexp` and `inline: true`; human “first positional onward” maps to index 0.
+Use `options.absentAll: ["regexp"]` with the first rule and
+`options.presentAny: ["regexp"]` with the second. Repeated and inline option values
+are excluded by the ordinary parser; other value-taking options need declarations
+too. These two forms do not cover every rg mode.
+
+The illustrated regex matches the whole decoded value starting with `/`, including
+newline-bearing paths. `^/` alone does not test a whole value, and lexical path
+normalization cannot distinguish relative from absolute *spelling*. An empty
+range does not deny implicit cwd search; a policy requiring explicit paths needs
+a separate condition. Regex on an unresolved parameter is unknown, never a test
+of its display spelling.
+
+This additive vocabulary keeps configuration v4, letter v1, and verdict v3.
+Existing allow remainder coverage is unchanged. Older checkers reject `anyNot`;
+policies using it MUST be removed or adapted before downgrading.
 
 ## 6.7 Allow: the coverage proof
 
@@ -256,7 +314,7 @@ coverage failure (08 §8.3). The following are REQUIRED of every allow rule:
   coverage comes exclusively from the effective redirect policy (§6.8).
 - An explicit `arguments` policy: `exact`, or `prefix` plus an explicit `remainder` —
   `{"none": true}` (no further arguments) or `{"each": tokenSelector}` (every remaining
-  positional token satisfies one string-value or lexical-path selector). `containsAny` has no
+   positional token satisfies one string-value or lexical-path selector). `containsAny` and `anyNot` have no
   allow spelling. `prefix` without `remainder` and `exact` with `remainder` are invalid.
 - An explicit `options` policy: `{"none": true}`, or `{"allowed": [entry, ...]}`. Each entry
   references a declared canonical profile option and states `required` and `repeatable`;
