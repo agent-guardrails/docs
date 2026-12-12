@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/agent-guardrails/docs/main/schemas/shell-warden.config.v4.schema.json",
   "title": "Shell Warden configuration v4",
-  "$comment": "Bounded symbolic expressions, anchored path glob, and whole-list exact. Historical v3 is not an active evaluation mode.",
+  "$comment": "Bounded symbolic expressions, anchored path glob, whole-list exact, and positional anyNot. Historical v3 is not an active evaluation mode.",
   "$ref": "#/$defs/Config",
   "$defs": {
     "Identifier": {
@@ -339,6 +339,10 @@
           "items": {
             "type": "string"
           }
+        },
+        "anyNot": {
+          "$ref": "#/$defs/ArgumentValueTest",
+          "description": "At least one selected positional value fails the selector. Empty selection is no-match; negation preserves unknown. Ordinary predicates only, never allow coverage."
         }
       },
       "additionalProperties": false
@@ -594,13 +598,15 @@
       "properties": {
         "index": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 4294967295
         },
         "remainder": {
           "type": "boolean"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Zero-based positional index after option parsing; remainder:true selects the inclusive suffix. An out-of-range index selects nothing."
     },
     "OptionValueCoordinate": {
       "type": "object",
@@ -2262,6 +2268,22 @@
         }
       ],
       "$comment": "Also bounded to 4096 UTF-8 bytes by the semantic validator. Absolute literal or symbolic root; no runtime resolution. One trailing separator remains accepted."
+    },
+    "ArgumentValueTest": {
+      "type": "object",
+      "required": [
+        "coordinate",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "coordinate": {
+          "$ref": "#/$defs/PositionalCoordinate"
+        },
+        "value": {
+          "$ref": "#/$defs/TokenSelector"
+        }
+      }
     }
   }
 }

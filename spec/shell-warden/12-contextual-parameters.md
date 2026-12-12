@@ -242,7 +242,9 @@ Results MUST compose across the complete rule:
 - Disjunction: any match decides match; otherwise any unknown decides unknown;
   otherwise no-match.
 - Negation, only where a supported grammar operation defines it, exchanges match
-  and no-match and preserves unknown. There is no general new negation syntax.
+  and no-match and preserves unknown. `arguments.anyNot` (06 §6.6.1) applies
+  negation to each selected token comparison before existential reduction.
+  There is no general new negation syntax.
 - Quantified any/all use disjunction/conjunction over observed items. Known-empty
   any is no-match; known-empty all is match. Existence/cardinality constraints
   remain separate. Unresolved values MUST NOT be dropped to manufacture emptiness.
@@ -266,6 +268,12 @@ argument with `/secret` is unknown: the result MUST be ask. Corresponding
 literal `/secret` and `/public` cases yield deny and allow. A restrictive
 conjunction with a known absent required option is no-match even when its path
 comparison is unknown.
+
+For `rg -e pattern -- "$HOME"`, a deny `arguments.anyNot` selecting index 0 onward
+and requiring the absolute-spelling regex `/(?:.|\\n)*` is unknown, even when an
+independent allow covers the parameter. Adding a literal relative path makes
+that predicate match (deny), regardless of whether the literal precedes or
+follows the parameter. Selecting no paths is no-match and never grants allow.
 
 ## 12.6 Closed v3 diagnostics
 
