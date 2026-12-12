@@ -86,6 +86,10 @@ runtime paths. Ordinary unknown composition and restrictive floors remain in for
    resolved effective redirect policy. A partial match, a first-or-last-only match, or an
    unselected repeated occurrence does not qualify. A rejected allow emits NO vote and
    records its stable coverage reason codes (07 §7.3).
+   An optional `argv.exact` additionally compares the entire original decoded argv
+   after the head, not the permuted positional/option views. Newly activated Bash
+   noexec evidence (07 §7.2) MUST NOT receive an allow from a rule omitting this
+   constraint. The constraint never replaces another coverage obligation.
 3. **Per-part reduction** by the fixed lattice `allow < ask < deny`; no emitted vote ⇒
    ask. A restrictive unknown floor prevents allow but not a conclusive deny.
    Unknown allow proofs emit no vote and do not veto other allows.

@@ -80,6 +80,29 @@ participate, including a child's deny. Unsupported forms and dynamic operands
 retain their existing opacity; an installation path does not resolve them.
 All parents and children count toward recursion and evidence budgets.
 
+### Explicit Bash noexec recognition
+
+Extraction MAY record a policy-independent candidate for exactly `bash -n SCRIPT`
+or `bash -n -- SCRIPT`, including explicitly selected absolute Bash spellings.
+SCRIPT MUST be one nonempty literal word other than `-`, with no trailing operands.
+Without `--`, SCRIPT MUST NOT start with `-` or `+`; after `--` those characters
+are filename characters. Clusters, extra options, `+n`, reordered switches,
+interactive forms, `sh`, and dynamic operands are not this supported form.
+No script file is opened, parsed or executed by this recognition.
+
+The candidate MUST retain legacy opacity until the exactly selected profile
+enables `invocationMode: "bash-noexec-v1"` (06 §6.3). Activation MUST require
+complete current shell observations, including inherited assignments and redirects.
+It MUST NOT erase invalid syntax, evidence/depth overflow, unsupported expansion
+or another opacity cause. Existing `-c` extraction remains unchanged.
+
+An activated invocation has one effective evidence classification shared by all
+rules, child reduction and wire aggregation. Ordinary option parsing still runs
+and can make it invalid. Every qualifying allow MUST supply `argv.exact` in addition
+to all other coverage. Recognition alone never emits a vote: complete evidence
+without a qualifying allow remains ask. Without explicit mode activation, both
+classification and legacy restrictive-rule behavior remain unchanged.
+
 Command substitution children emit BEFORE (in evaluation order of) the surrounding part.
 Shell and nested-part depth is bounded at 32; exceeding that bound makes affected evidence
 `invalid` with the `evidence-limit` reason and therefore unable to allow.

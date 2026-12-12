@@ -30,6 +30,28 @@ environment expansion; empty and invalid later inputs; aggregate byte and
 profile/rule budgets; minimum evidence/diagnostic limits; independent reference
 validation; and exit 2 with empty stdout on any configuration error.
 
+### Ordered argv and opt-in Bash noexec
+
+Configuration v4 tests MUST exercise the loader, evaluator and verdict validator:
+
+- Allow both `bash -n [--] script.sh` and `command -v [--] name` with explicit
+  narrow policies, including equivalent quoted/escaped operands.
+- Prevent inherited permission for reordered operands, misplaced `--`, `+n`,
+  clusters, repeated flags, extra operands, interactive forms and code execution.
+- Retain unresolved operands, inherited assignments/redirects, malformed syntax
+  and resource limits as barriers to a noexec allow.
+- Keep independent coverage for assignments, redirects, paths, facts and children.
+- Verify legacy behavior without opt-in, no new permission from legacy allows
+  under the enabled mode, complete-but-ask without a qualifying rule, and deny/ask
+  dominance over the new allow.
+- Verify explicit classification migration through restrictive and nested-part
+  predicates; output MUST remain a valid verdict envelope.
+- Reject null/malformed ordered constraints, unsupported placement, unknown mode,
+  non-Bash enrollment, and missing or positive-arity `-n` declarations.
+
+Canonical v4 schema fixtures, engine mirrors and the active grammar snapshot MUST
+agree. Historical configuration fixtures and default policies remain unchanged.
+
 ## 10.2 Golden format
 
 ```jsonc

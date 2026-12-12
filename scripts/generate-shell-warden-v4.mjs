@@ -83,6 +83,17 @@ d.ArgumentsMatcher.properties.anyNot = {
   $ref: "#/$defs/ArgumentValueTest",
   description: "At least one selected positional value fails the selector. Empty selection is no-match; negation preserves unknown. Ordinary predicates only, never allow coverage.",
 };
+d.ArgvMatcher = {
+  type: "object", required: ["exact"], additionalProperties: false,
+  properties: { exact: { type: "array", items: { type: "string" } } },
+  description: "Allow-only additional constraint: exact decoded literal argv after the head, in original order including --. Supplies no dimensional coverage.",
+};
+d.AllowMatch.properties.argv = { $ref: "#/$defs/ArgvMatcher" };
+d.InvocationMode = { enum: ["bash-noexec-v1"] };
+d.Profile.properties.invocationMode = {
+  $ref: "#/$defs/InvocationMode",
+  description: "Explicit Bash noexec recognition. Semantic validation requires only Bash executable spellings and a zero-arity -n alias. Qualifying noexec allows also require argv.exact.",
+};
 emit("schemas/shell-warden.config.v4.schema.json", schema);
 
 const fixtures = [];
@@ -208,5 +219,79 @@ anyNotVector("exact-and-prefix", false, (_c, r) => {
 vector("arguments-any-not-on-allow", false, (_c, r) => {
   r.match.arguments.anyNot = { coordinate: { index: 0 }, value: { regex: ".*" } };
 });
+for (const [name, exact] of [
+  ["empty", []],
+  ["ordered", ["-v", "--", "name"]],
+  ["literal", ["", "cost$5", "*", "name with spaces"]],
+  ["repeated", ["-v", "-v", "name"]],
+]) {
+  vector(`argv-${name}`, true, (_c, r) => { r.match.argv = { exact }; });
+}
+for (const [name, argv] of [
+  ["null", null],
+  ["missing-exact", {}],
+  ["null-exact", { exact: null }],
+  ["non-string", { exact: [1] }],
+  ["prefix", { prefix: ["-v"] }],
+  ["unknown-key", { exact: [], extra: true }],
+]) {
+  vector(`argv-${name}`, false, (_c, r) => { r.match.argv = argv; });
+}
+for (const action of ["ask", "deny"]) {
+  vector(`argv-${action}`, false, (_c, r) => {
+    r.action = action;
+    delete r.expansions;
+    r.match = { argv: { exact: ["-v", "name"] } };
+  });
+}
+vector("argv-hint", false, c => {
+  c.profiles[0].fallbackHints = [
+    { id: "hint", message: "Use lookup mode.", match: { argv: { exact: ["-v", "name"] } } },
+  ];
+});
+vector("argv-incomplete-coverage", false, (_c, r) => {
+  r.match = { argv: { exact: ["-v", "name"] } };
+});
+function bashNoexec(c, r, delimiter = false) {
+  const p = c.profiles[0];
+  p.id = "bash";
+  p.executables = ["bash", "/bin/bash"];
+  p.invocationMode = "bash-noexec-v1";
+  p.options = { noexec: { aliases: ["-n"], arity: 0 } };
+  p.pathSources = [];
+  delete r.expansions;
+  r.match = {
+    classification: "complete",
+    argv: { exact: delimiter ? ["-n", "--", "script.sh"] : ["-n", "script.sh"] },
+    arguments: { exact: ["script.sh"] },
+    options: { allowed: [{ option: "noexec", required: true, repeatable: false }] },
+    environment: { none: true }, paths: { none: true },
+    facts: { none: true }, nestedParts: { none: true },
+  };
+}
+vector("bash-noexec", true, bashNoexec);
+vector("bash-noexec-delimiter", true, (c, r) => bashNoexec(c, r, true));
+vector("bash-noexec-legacy-allow", true, (c, r) => {
+  bashNoexec(c, r);
+  delete r.match.argv; // Valid config; it cannot grant newly recognized noexec invocations.
+});
+for (const [name, mode] of [["null", null], ["unknown", "bash-noexec-v2"]]) {
+  vector(`invocation-mode-${name}`, false, (c, r) => {
+    bashNoexec(c, r);
+    c.profiles[0].invocationMode = mode;
+  });
+}
+for (const [name, mutate] of [
+  ["non-bash", p => { p.executables = ["sh"]; }],
+  ["missing-noexec", p => { p.options.noexec.aliases = ["--noexec"]; }],
+  ["value-noexec", p => { p.options.noexec.arity = 1; }],
+]) {
+  vector(`invocation-mode-${name}`, false, (c, r) => {
+    bashNoexec(c, r);
+    mutate(c.profiles[0]);
+    // Keep unrelated rule coverage valid so only profile-mode semantics fail.
+    c.profiles[0].rules = [];
+  }, true);
+}
 emit(prefix + "manifest.json", { fixtures });
 console.log(`${check ? "Verified" : "Generated"} ${files} v4 artifacts`);
