@@ -1,6 +1,6 @@
 # 0029, Existential negation over shared positional coordinates
 
-Status: Proposed
+Status: Accepted
 
 Tracking: https://github.com/agent-guardrails/shell-warden/issues/90  
 Contract: https://github.com/agent-guardrails/docs/issues/75  

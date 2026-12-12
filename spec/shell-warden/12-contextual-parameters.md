@@ -270,7 +270,7 @@ conjunction with a known absent required option is no-match even when its path
 comparison is unknown.
 
 For `rg -e pattern -- "$HOME"`, a deny `arguments.anyNot` selecting index 0 onward
-and requiring the absolute-spelling regex `/(?:.|\\n)*` is unknown, even when an
+and requiring the absolute-spelling regex `/(?:.|\n)*` is unknown, even when an
 independent allow covers the parameter. Adding a literal relative path makes
 that predicate match (deny), regardless of whether the literal precedes or
 follows the parameter. Selecting no paths is no-match and never grants allow.
