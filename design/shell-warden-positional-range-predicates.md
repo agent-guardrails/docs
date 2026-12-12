@@ -129,8 +129,8 @@ Before downgrading, remove policies using the new field. Allow's universal
 remainder coverage, including vacuous coverage of an empty suffix, is unchanged.
 
 Update the spec, v4 schema generator and generated schema, grammar snapshot,
-canonical fixtures and engine mirrors together with implementation. Preserve
-historical v2/v3 schemas. Test through loader, parsed letters, evaluator, and
+canonical fixtures and engine mirrors together with implementation.
+Test through loader, parsed letters, evaluator, and
 verdict validation; use CLI golden cases for both rg forms.
 
 Coverage includes mixed paths, inclusive and single-index boundaries, empty
