@@ -14,7 +14,7 @@ https://github.com/agent-guardrails/docs/issues/77.
 
 ## Decision drivers
 
-- Preserve existing policies unless explicitly migrated.
+- Preserve existing configuration v4 policies unless explicitly opted in.
 - Keep a single evidence classification across rules, parents and wire verdicts.
 - Require complete ordinary coverage in addition to invocation-shape proof.
 - Bound new behavior to the requested lookup and syntax-check forms.
@@ -39,10 +39,10 @@ migration visible, including effects on `opaque` restrictions.
 
 ## Consequences
 
-Existing policies remain unchanged without opt-in. Policies need separate exact
+Existing configuration v4 policies remain unchanged without opt-in. Policies need separate exact
 rules for delimiter variants and concrete operand lists. This deliberately does
 not add a generic shell option interpreter or wildcard argv language. All
 ordinary coverage and restrictive precedence remain required.
 
-The full design and migration boundary are recorded in
+The full design and opt-in boundary are recorded in
 [the design draft](../design/shell-warden-ordered-argv.md).

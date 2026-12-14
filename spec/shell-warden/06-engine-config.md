@@ -1,14 +1,12 @@
 # 06 — Checker Configuration: Command Profiles (v4)
 
-Version 4.1 · 2026-12-05 · Bounded symbolic selectors and exact-list semantics follow
+Version 4.2 · 2026-12-14 · Bounded symbolic selectors and exact-list semantics follow
 [13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Contextual parameters follow
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
-[12 — Contextual parameters](12-contextual-parameters.md). The schema-first foundation was accepted by
-[ADR-0017](https://github.com/agent-guardrails/docs/blob/main/adr/0017-schema-first-shell-warden-config-contract.md), with normative
-verdict output updates under [ADR-0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md),
-and tracked by [docs#21](https://github.com/agent-guardrails/docs/issues/21). The accepted
-[configuration design](https://github.com/agent-guardrails/docs/blob/main/design/shell-warden-config-v2.md) defines the public shapes that
-this specification and the schema make normative.
+[12 — Contextual parameters](12-contextual-parameters.md). This specification and
+`schemas/shell-warden.config.v4.schema.json` define the current configuration
+contract. The schema is maintained directly; native v4 fixture recipes and
+structural grammar checks verify it independently.
 
 Executable spelling and wrapper coverage revision:
 [ADR-0025](https://github.com/agent-guardrails/docs/blob/main/adr/0025-explicit-same-name-executable-spellings.md),
@@ -488,10 +486,10 @@ MUST have at least one positive and one negative case.
 
 ## 6.12 Contract examples
 
-The complete minimal configuration fixture is
-`schemas/fixtures/shell-warden.config.v2/valid/Config/minimal.json`. Definition-scoped fixtures
-under the same tree exercise every selector arm without pretending that fragments are complete
-configurations. The following positive-arity option declaration is one `options` map value:
+Complete configuration fixtures live under
+`schemas/fixtures/shell-warden.config.v4/`, with schema and loader expectations
+in `manifest.json`. For example, `valid/argument-home.json` exercises an argument
+context grant. The following positive-arity option declaration is one `options` map value:
 
 ```json
 { "aliases": ["--rename"], "arity": 2, "inline": false }
@@ -513,6 +511,6 @@ Its corresponding `options.allowed` entry is:
 }
 ```
 
-These are schema-position fragments, not complete configurations. The complete fixture uses the
-same shapes in their documented positions. Nested implementation-enum wrappers,
-`values: { "none": ... }`, and `values.each` arrays are invalid v2 input.
+These are schema-position fragments, not complete configurations. Nested
+implementation-enum wrappers, `values: { "none": ... }`, and `values.each`
+arrays are invalid configuration v4 input.

@@ -63,6 +63,7 @@ paths and direct v4 adoption without a built-in migrator or old-checker replay g
 | [0028](adr/0028-bounded-symbolic-path-selectors.md) | Shared selectors and direct configuration v4 adoption | Accepted on merge |
 | [0029](adr/0029-positional-range-predicates.md) | Existential negation over shared positional coordinates ([design](design/shell-warden-positional-range-predicates.md)) | Accepted on merge; implementation pending |
 | [0030](adr/0030-order-sensitive-invocation-constraints.md) | Explicit ordered argv constraints and opt-in Bash noexec recognition | Proposed |
+| [0031](adr/0031-self-contained-configuration-v4-tooling.md) | Self-contained configuration v4 sources and verification | Proposed |
 
 ## Conventions
 

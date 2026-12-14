@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// V4 config derives from immutable v3; letter v1 and verdict v3 are unchanged.
+// The v4 schema is maintained directly; this generator owns only fixture JSON.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,111 +8,145 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const check = process.argv.includes("--check");
 const mirrors = process.argv.filter(a => a.startsWith("--config-mirror="))
   .map(a => path.resolve(a.slice("--config-mirror=".length)));
-const read = p => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
-const prefix = "schemas/fixtures/shell-warden.config.v4/";
-let files = 0;
+const fixtureRoot = path.join(root, "schemas/fixtures/shell-warden.config.v4");
+const artifacts = new Map();
 function emit(relative, value) {
-  const text = JSON.stringify(value, null, 2) + "\n";
-  const destinations = [path.join(root, relative)];
-  if (relative.startsWith(prefix)) {
-    destinations.push(...mirrors.map(m => path.join(m, relative.slice(prefix.length))));
-  }
-  for (const destination of destinations) {
-    if (check) {
-      if (!fs.existsSync(destination) || fs.readFileSync(destination, "utf8") !== text)
-        throw new Error(`generated artifact differs: ${destination}`);
-    } else {
-      fs.mkdirSync(path.dirname(destination), { recursive: true });
-      fs.writeFileSync(destination, text);
+  if (artifacts.has(relative)) throw new Error(`duplicate fixture recipe: ${relative}`);
+  artifacts.set(relative, JSON.stringify(value, null, 2) + "\n");
+}
+
+function assertNoExtraJson(directory, relative = "") {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const name = relative + entry.name;
+    const target = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      assertNoExtraJson(target, `${name}/`);
+    } else if (name.endsWith(".json") && !artifacts.has(name)) {
+      throw new Error(`unexpected fixture JSON: ${target}`);
     }
   }
-  files++;
 }
 
-const schema = read("schemas/shell-warden.config.v3.schema.json");
-schema.$id = schema.$id.replace(".v3.", ".v4.");
-schema.title = "Shell Warden configuration v4";
-schema.$comment = "Bounded symbolic expressions, anchored path glob, whole-list exact, and positional anyNot. Historical v3 is not an active evaluation mode.";
-const d = schema.$defs;
-d.Config.properties.version.const = 4;
-d.Config.description = d.Config.description.replace("v2 policy document", "v4 policy document");
-const name = "[A-Za-z_][A-Za-z0-9_]{0,127}";
-const reference = `\\$(?:${name}(?![A-Za-z0-9_])|\\{${name}\\})`;
-const end = "(?![\\s\\S])";
-d.PolicyExpression = {
-  type: "string",
-  pattern: `^(?:[^$][\\s\\S]*|${reference}[^$\`]*|)${end}`,
-  $comment: "Leading dollar reserves one simple variable plus a complete literal suffix. JSON decoding only. Semantic validation rejects equivalent alternatives such as $HOME/x and ${HOME}/x.",
+const base = {
+  version: 4,
+  defaults: { action: "ask", redirectPolicy: "none" },
+  redirectPolicies: { none: { redirects: { none: true }, paths: { none: true } } },
+  profiles: [{
+    id: "ls", executables: ["ls"], options: {}, analyzer: "generic-v1",
+    pathSources: [{ argument: { index: 0, remainder: true } }],
+    rules: [{
+      id: "allow", action: "allow", expansions: { arguments: ["HOME"] },
+      match: {
+        arguments: { prefix: [], remainder: { each: { any: true } } },
+        options: { none: true }, environment: { none: true },
+        paths: { all: [{ coordinate: { argument: { index: 0, remainder: true } }, any: true }] },
+        facts: { none: true }, nestedParts: { none: true },
+      },
+    }],
+  }],
 };
-d.PolicyPath = {
-  type: "string", minLength: 1, maxLength: 4096,
-  anyOf: [
-    { $ref: "#/$defs/AbsoluteLexicalPath" },
-    { pattern: `^${reference}(?:/[^$\`]*)?${end}`, not: { pattern: "//|(?:^|/)\\.\\.?(?:/|$)" } },
-  ],
-  $comment: "Also bounded to 4096 UTF-8 bytes by the semantic validator. Absolute literal or symbolic root; no runtime resolution. One trailing separator remains accepted.",
-};
-for (const variant of d.StringValueSelector.oneOf) {
-  if (variant.properties.oneOf) variant.properties.oneOf.items = { $ref: "#/$defs/PolicyExpression" };
-}
-for (const variant of d.PathSelector.oneOf) {
-  for (const key of ["exact", "within", "outside"]) {
-    if (variant.properties[key]) variant.properties[key] = { $ref: "#/$defs/PolicyPath" };
-  }
-}
-d.PathSelector.oneOf.push({
-  type: "object", required: ["glob"], additionalProperties: false,
-  properties: { glob: { $ref: "#/$defs/PolicyPath" } },
-});
-for (const key of ["PathPolicy", "NonRedirectPathPolicy", "RedirectPathPolicy"]) {
-  for (const arm of ["exact", "within", "outside", "glob"])
-    d[key].properties[arm] = { $ref: "#/$defs/PolicyPath" };
-  d[key].oneOf.push({ required: ["glob"] });
-}
-d.ExpansionPermissions.properties.optionValues.description = "Rule-local syntactic context grant. Every typed option value and declared path coordinate still requires independent coverage; symbolic selectors never resolve environment values.";
-d.PositionalCoordinate.properties.index.maximum = 4294967295;
-d.PositionalCoordinate.description = "Zero-based positional index after option parsing; remainder:true selects the inclusive suffix. An out-of-range index selects nothing.";
-d.ArgumentValueTest = {
-  type: "object", required: ["coordinate", "value"], additionalProperties: false,
-  properties: {
-    coordinate: { $ref: "#/$defs/PositionalCoordinate" },
-    value: { $ref: "#/$defs/TokenSelector" },
-  },
-};
-d.ArgumentsMatcher.properties.anyNot = {
-  $ref: "#/$defs/ArgumentValueTest",
-  description: "At least one selected positional value fails the selector. Empty selection is no-match; negation preserves unknown. Ordinary predicates only, never allow coverage.",
-};
-d.ArgvMatcher = {
-  type: "object", required: ["exact"], additionalProperties: false,
-  properties: { exact: { type: "array", items: { type: "string" } } },
-  description: "Allow-only additional constraint: exact decoded literal argv after the head, in original order including --. Supplies no dimensional coverage.",
-};
-d.AllowMatch.properties.argv = { $ref: "#/$defs/ArgvMatcher" };
-d.InvocationMode = { enum: ["bash-noexec-v1"] };
-d.Profile.properties.invocationMode = {
-  $ref: "#/$defs/InvocationMode",
-  description: "Explicit Bash noexec recognition. Semantic validation requires only Bash executable spellings and a zero-arity -n alias. Qualifying noexec allows also require argv.exact.",
-};
-emit("schemas/shell-warden.config.v4.schema.json", schema);
-
 const fixtures = [];
-for (const entry of read("schemas/fixtures/shell-warden.config.v3/manifest.json").fixtures) {
-  const value = read(`schemas/fixtures/shell-warden.config.v3/${entry.path}`);
-  if (value.version === 3) value.version = 4;
-  emit(prefix + entry.path, value);
-  fixtures.push(entry);
-}
-const base = read("schemas/fixtures/shell-warden.config.v3/valid/argument-home.json");
-base.version = 4;
 function vector(name, valid, mutate, schemaValid = valid) {
   const value = structuredClone(base);
   mutate(value, value.profiles[0].rules[0]);
   const relative = `${valid ? "valid" : "invalid"}/${name}.json`;
-  emit(prefix + relative, value);
+  emit(relative, value);
   fixtures.push({ path: relative, valid, ...(schemaValid !== valid ? { schemaValid } : {}) });
 }
-vector("retired-v3", false, c => { c.version = 3; });
+
+vector("argument-home", true, () => {});
+vector("empty-contexts", true, (_c, r) => { r.expansions = { arguments: [], optionValues: [], redirectTargets: [], assignmentValues: [] }; });
+vector("no-grant", true, (_c, r) => { delete r.expansions; });
+vector("independent-contexts", true, (_c, r) => { r.expansions = { arguments: ["HOME"], optionValues: ["CONFIG"], redirectTargets: ["TMPDIR"], assignmentValues: ["CACHE", "_HOME2"] }; });
+vector("option-value-home", true, (c, r) => {
+  c.profiles[0].pathSources = [];
+  c.profiles[0].options = { config: { aliases: ["--config", "-c"], arity: 1, inline: true } };
+  r.expansions = { optionValues: ["HOME"] };
+  r.match.arguments = { exact: ["list"] };
+  r.match.options = { allowed: [{ option: "config", required: true, repeatable: false, values: { each: { any: true } } }] };
+  r.match.paths = { none: true };
+});
+vector("option-value-boundary", true, (_c, r) => { r.expansions = { optionValues: Array.from({ length: 64 }, (_, i) => `VAR_${i}`) }; });
+for (const [name, value] of [
+  ["null", null], ["wrong-type", "HOME"], ["duplicate", ["HOME", "HOME"]],
+  ["wildcard", ["H*"]], ["name-over-bound", ["H".repeat(129)]],
+  ["count-over-bound", Array.from({ length: 65 }, (_, i) => `VAR_${i}`)],
+]) {
+  vector(`option-value-${name}`, false, (_c, r) => { r.expansions = { optionValues: value }; });
+}
+for (const action of ["ask", "deny"]) {
+  vector(`option-value-${action}`, false, (_c, r) => { r.action = action; r.expansions = { optionValues: [] }; });
+}
+vector("classifier-parameter", true, (_c, r) => { r.match.classification = "parameter"; });
+vector("classifier-complete", true, (_c, r) => { r.match.classification = "complete"; });
+vector("selector-count-boundary", true, (_c, r) => { r.expansions.arguments = Array.from({ length: 64 }, (_, i) => `VAR_${i}`); });
+vector("unsupported-version", false, c => { c.version = 999; });
+vector("duplicate-name", false, (_c, r) => { r.expansions.arguments = ["HOME", "HOME"]; });
+vector("wildcard", false, (_c, r) => { r.expansions.arguments = ["H*"]; });
+vector("non-identifier", false, (_c, r) => { r.expansions.arguments = ["2HOME"]; });
+vector("unicode-identifier", false, (_c, r) => { r.expansions.arguments = ["HÖME"]; });
+vector("name-over-bound", false, (_c, r) => { r.expansions.arguments = ["H".repeat(129)]; });
+vector("selector-over-bound", false, (_c, r) => { r.expansions.arguments = Array.from({ length: 65 }, (_, i) => `VAR_${i}`); });
+vector("configured-runtime-value", false, (_c, r) => { r.expansions.arguments = { HOME: "/home/example" }; });
+vector("unknown-context", false, (_c, r) => { r.expansions.environment = ["HOME"]; });
+vector("null-grants", false, (_c, r) => { r.expansions = null; });
+vector("null-classification", false, (_c, r) => { r.match.classification = null; });
+vector("ask-grant", false, (_c, r) => { r.action = "ask"; });
+vector("deny-grant", false, (_c, r) => { r.action = "deny"; });
+vector("path-any-false", false, (_c, r) => { r.match.paths.all[0].any = false; });
+vector("mixed-path-selectors", false, (_c, r) => { r.match.paths.all[0].within = "/"; });
+vector("null-path-any", false, (_c, r) => { r.match.paths.all[0].any = null; r.match.paths.all[0].within = "/"; });
+for (const [name, operator, valid] of [
+  ["write", ">", true], ["append", ">>", true], ["input", "<", false], ["fd", ">&", false],
+]) {
+  vector(`parameter-redirect-${name}`, valid, (c, r) => {
+    c.redirectPolicies.io = {
+      redirects: { all: [{ operator, sourceFd: "default", occurrence: "all", target: { kind: "parameterPath" } }] },
+      paths: { all: [{ coordinate: { redirect: { operator, sourceFd: "default", occurrence: "all" } }, any: true }] },
+    };
+    r.expansions.redirectTargets = ["HOME"];
+  });
+}
+
+// Semantic-only rejections stay schema-valid and are rejected by the checker.
+for (const [name, executables, valid, schemaValid = valid, analyzer] of [
+  ["same-name-paths", ["tool", "/opt/tool", "/home/user/tool"], true],
+  ["paths-only", ["/opt/tool", "/home/user/tool"], true],
+  ["node-alias-paths", ["node", "/opt/node", "/usr/bin/nodejs"], true],
+  ["python-alias-paths", ["/opt/python", "/usr/bin/python3"], true],
+  ["literal-unicode-spaces", ["工具", "/a b/工具"], true],
+  ["literal-wildcards", ["*", "/opt/*"], true],
+  ["literal-backslashes", ["c:\\tool", "/opt/c:\\tool"], true],
+  ["absolute-sed", ["/opt/sed"], true, true, "sed-v1"],
+  ["absolute-xargs", ["/opt/xargs"], true, true, "xargs-v1"],
+  ["bare-export", ["export"], true, true, "export-v1"],
+  ["empty-list", [], false],
+  ["empty-spelling", [""], false],
+  ["relative-head", ["./tool"], false],
+  ["relative-directory", ["opt/tool"], false],
+  ["root-only", ["/"], false],
+  ["bare-dot", ["."], false],
+  ["empty-component", ["/opt//tool"], false],
+  ["dot-component", ["/opt/./tool"], false],
+  ["parent-component", ["/opt/../tool"], false],
+  ["trailing-slash", ["/opt/tool/"], false],
+  ["ascii-control", ["to\u007fol"], false],
+  ["terminal-newline", ["tool\n"], false],
+  ["duplicate-spelling", ["tool", "tool"], false],
+  ["unrelated-basenames", ["tool", "/opt/other"], false, true],
+  ["union-alias-groups", ["node", "nodejs", "python", "python3"], false, true],
+  ["incompatible-sed", ["tool"], false, true, "sed-v1"],
+  ["incompatible-xargs", ["tool"], false, true, "xargs-v1"],
+  ["incompatible-export", ["tool"], false, true, "export-v1"],
+  ["path-export-generic", ["/opt/export"], false, true],
+  ["path-export-specialized", ["export", "/opt/export"], false, true, "export-v1"],
+  ["utf8-byte-boundary", ["é".repeat(2048)], true],
+  ["utf8-byte-overflow", ["é".repeat(2048) + "a"], false, true],
+]) {
+  vector(`executable-${name}`, valid, c => {
+    c.profiles = [{ id: "enrollment", executables, options: {}, analyzer: analyzer ?? "generic-v1", rules: [] }];
+  }, schemaValid);
+}
 for (const [name, expression, valid, schemaValid = valid] of [
   ["symbolic", "$HOME/a", true], ["braced", "${HOME}/a", true],
   ["non-path-suffix", "${HOME}-backup", true], ["literal-dollar", "cost$5", true],
@@ -293,5 +327,18 @@ for (const [name, mutate] of [
     c.profiles[0].rules = [];
   }, true);
 }
-emit(prefix + "manifest.json", { fixtures });
-console.log(`${check ? "Verified" : "Generated"} ${files} v4 artifacts`);
+emit("manifest.json", { fixtures });
+for (const directory of [fixtureRoot, ...mirrors]) {
+  for (const [relative, text] of artifacts) {
+    const target = path.join(directory, relative);
+    if (check) {
+      if (!fs.existsSync(target)) throw new Error(`missing generated artifact: ${target}`);
+      if (fs.readFileSync(target, "utf8") !== text) throw new Error(`generated artifact differs: ${target}`);
+    } else {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, text);
+    }
+  }
+  if (check) assertNoExtraJson(directory);
+}
+console.log(`${check ? "Verified" : "Generated"} ${fixtures.length} v4 config vectors and their manifest; ${mirrors.length} fixture mirrors.`);

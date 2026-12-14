@@ -1,17 +1,6 @@
 name: Shell Warden Config Drift
 
 on:
-  pull_request:
-    paths:
-      - "design/shell-warden-config-v2.md"
-      - "spec/shell-warden/**"
-      - "schemas/shell-warden.config.v2.schema.json"
-      - "schemas/shell-warden.config.v2.grammar.snapshot"
-      - "schemas/fixtures/shell-warden.config.v2/**"
-      - "scripts/**"
-      - ".github/workflows/shell-warden-config-drift.yml"
-  schedule:
-    - cron: "23 7 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -32,7 +21,7 @@ jobs:
       - name: Install pinned Ajv
         run: npm install --no-save --no-package-lock ajv@8.17.1
       - name: Run drift guard tests
-        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+        run: python3 -m unittest discover -s scripts/tests -p 'test_*shell_warden_config_v2_*.py'
       - name: Run fixture validator tests
         run: node --test scripts/tests/test_validate_shell_warden_config_v2_fixtures.mjs
       - name: Validate schema fixtures
@@ -42,5 +31,4 @@ jobs:
           python3 scripts/check-shell-warden-config-v2-drift.py
           --grammar-file scripts/tests/fixtures/grammar-target.rs
           --snapshot schemas/shell-warden.config.v2.grammar.snapshot
-      # V2 is immutable historical provenance. The active v3 workflow validates
-      # generated schemas/vectors; checker CI checks its mirrors and real loader.
+      # The v2 configuration artifacts are historical provenance only.

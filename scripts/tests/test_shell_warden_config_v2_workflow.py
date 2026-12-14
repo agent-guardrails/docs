@@ -19,23 +19,20 @@ class WorkflowContractTests(unittest.TestCase):
     def test_job_has_timeout(self) -> None:
         self.assertIn("timeout-minutes: 10", self.workflow)
 
-    def test_fixture_changes_trigger_workflow(self) -> None:
-        self.assertIn('"schemas/fixtures/shell-warden.config.v2/**"', self.workflow)
+    def test_historical_workflows_only_allow_manual_dispatch(self) -> None:
+        for path in (WORKFLOW, ROOT / ".github/workflows/shell-warden-verdict-v2.yml"):
+            with self.subTest(workflow=path.name):
+                workflow = path.read_text(encoding="utf-8")
+                triggers = workflow.split("\non:\n", 1)[1].split("\n\n", 1)[0].splitlines()
+                self.assertEqual(["  workflow_dispatch:"], triggers)
 
     def test_pinned_ajv_runs_fixture_validator(self) -> None:
         self.assertIn("ajv@8.17.1", self.workflow)
         self.assertIn("node scripts/validate-shell-warden-config-v2-fixtures.mjs", self.workflow)
 
-    def test_v3_gate_replaces_live_comparison_to_historical_v2(self) -> None:
+    def test_archived_workflow_uses_committed_provenance(self) -> None:
         self.assertNotIn("--remote-main", self.workflow)
-        active = (ROOT / ".github/workflows/shell-warden-contracts.yml").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn('"schemas/**"', active)
-        self.assertIn("ajv@8.17.1", active)
-        self.assertIn("node scripts/generate-shell-warden-v3.mjs --check", active)
-        self.assertIn("node scripts/validate-shell-warden-v3.mjs", active)
-        self.assertNotIn("continue-on-error", active)
+        self.assertIn("--grammar-file scripts/tests/fixtures/grammar-target.rs", self.workflow)
 
 
 if __name__ == "__main__":

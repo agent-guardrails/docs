@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 999,
   "defaults": {
     "action": "ask",
     "redirectPolicy": "none"
