@@ -7,16 +7,10 @@ v2 target architecture per ADR-0016: **thin hook + one-shot decision binary**
 The active configuration v4 / verdict v3 contract is governed by
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
 [12 — Contextual parameters](12-contextual-parameters.md) and
-[13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Retired schemas remain
-historical provenance; no alternate runtime reader or fallback is supported.
-V4 semantics and adoption follow [ADR-0028](../../adr/0028-bounded-symbolic-path-selectors.md):
-old-policy conversion is optional owner work, with no built-in migrator.
-The earlier v2-only transition was governed by
-[ADR-0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md),
-for [docs issue 33](https://github.com/agent-guardrails/docs/issues/33). [ADR-0020](https://github.com/agent-guardrails/docs/blob/main/adr/0020-versioned-shell-warden-verdict-envelope.md)
-and [ADR-0022](https://github.com/agent-guardrails/docs/blob/main/adr/0022-post-schema-shell-warden-verdict-validation.md)
-are historical provenance. The coordinated implementation does not by itself
-claim a release or production rollout.
+[13 — Bounded symbolic paths](13-bounded-symbolic-paths.md).
+V4 semantics follow [ADR-0028](../../adr/0028-bounded-symbolic-path-selectors.md).
+The configuration schema, fixture generation and grammar checks are self-contained.
+The coordinated implementation does not by itself claim a release or production rollout.
 
 A two-tier permission system for OpenCode V2: a **thin hook** (in-process plugin) and a
 **one-shot decision binary** (`shell-warden`, Rust). All decision logic lives in the
@@ -43,7 +37,7 @@ state (deny budgets, allow cache, debug log) and applies verdicts tighten-only.
 | [HANDOFF-verdict-v2.md](https://github.com/agent-guardrails/docs/blob/main/spec/shell-warden/HANDOFF-verdict-v2.md) | implementation | separate Rust checker and TypeScript hook verdict-v2 work |
 | [shell-legible-gate design](https://github.com/agent-guardrails/docs/blob/main/design/shell-legible-gate.md) | design | readability gate, standalone binary (ADR-0007 superseded 0007: separate project) |
 | [shell-warden-verdict-v2 design](https://github.com/agent-guardrails/docs/blob/main/design/shell-warden-verdict-v2.md) | design | accepted verdict-v2 direction and migration |
-| [schemas](https://github.com/agent-guardrails/docs/tree/main/schemas) | machine | active letter v1, config v4, verdict v3; earlier versions are historical |
+| [schemas](https://github.com/agent-guardrails/docs/tree/main/schemas) | machine | active letter v1, config v4, verdict v3 |
 
 ## Reading order
 

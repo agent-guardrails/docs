@@ -1901,6 +1901,9 @@
         },
         "nestedParts": {
           "$ref": "#/$defs/NestedPartsCoverage"
+        },
+        "argv": {
+          "$ref": "#/$defs/ArgvMatcher"
         }
       },
       "additionalProperties": false
@@ -2107,6 +2110,10 @@
           "items": {
             "$ref": "#/$defs/Hint"
           }
+        },
+        "invocationMode": {
+          "$ref": "#/$defs/InvocationMode",
+          "description": "Explicit Bash noexec recognition. Semantic validation requires only Bash executable spellings and a zero-arity -n alias. Qualifying noexec allows also require argv.exact."
         }
       },
       "additionalProperties": false
@@ -2284,6 +2291,27 @@
           "$ref": "#/$defs/TokenSelector"
         }
       }
+    },
+    "ArgvMatcher": {
+      "type": "object",
+      "required": [
+        "exact"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "exact": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Allow-only additional constraint: exact decoded literal argv after the head, in original order including --. Supplies no dimensional coverage."
+    },
+    "InvocationMode": {
+      "enum": [
+        "bash-noexec-v1"
+      ]
     }
   }
 }

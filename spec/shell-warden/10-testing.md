@@ -1,11 +1,10 @@
 # 10 — Testing Strategy
 
-Version 3.1 · 2026-11-24 · Active v3 executable-spelling verification is in §10.3.3
-and [12 — Contextual parameters](12-contextual-parameters.md). Historical v2 testing followed
-[ADR-0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md) and
-[docs issue 33](https://github.com/agent-guardrails/docs/issues/33): draft-2020-12 schema
-fixtures, golden checker coverage, profile-driven scenario/property tests, and the hook contract
-against a scripted mock binary.
+Version 4.2 · 2026-12-14 · Configuration v4 verification uses self-contained
+draft-2020-12 schema fixtures, structural grammar checks, golden checker coverage,
+profile-driven scenario/property tests, and the supported hook contract.
+Executable-spelling verification is in §10.3.3 and
+[12 — Contextual parameters](12-contextual-parameters.md).
 
 ## 10.1 Suites
 
@@ -15,7 +14,7 @@ against a scripted mock binary.
 | Pipeline scenario matrix | `pipeline_tests`: the full evaluate() path per `06`/`07`/`08` — profile grammar, coverage proofs, redirect resolution (inherit/extend/replace), evidence states, wrapper/substitution/`xargs-v1` nesting, and the design's evaluation-scenario rows; the sed and xargs rows are scenario TEMPLATES whose surrounding profiles and rules are part of the test config (`tests/fixtures/sketch.jsonc` patterns) | `tests/pipeline_tests.rs` | no |
 | Property invariants | reorder-invariance (`reorder_rules_options_policies_keeps_verdicts`) and monotonicity (`added_allow_cannot_lower_ask`) — 08 §8.6 MUSTs | `tests/pipeline_tests.rs` | no |
 | Golden (checker CLI) | letter JSON in → verdict JSON out through the `shell-warden` binary, diffed against `expect` for every case | `tests/golden.rs` + `tests/golden/cases/*.json` | no |
-| Config schema | definition-scoped valid/invalid JSON fixtures; AJV 8.17.1 draft-2020-12 validation with strict types and coercion disabled | `schemas/fixtures/shell-warden.config.v2/` | no |
+| Config schema | complete configuration fixtures with explicit schema/loader outcomes; AJV 8.17.1 draft-2020-12 validation with coercion disabled | `schemas/fixtures/shell-warden.config.v4/` | no |
 | Config semantic validation | cross-reference, catalog, option-arity/value-policy, duplicate canonical-ID, regex compilation, and cap checks that JSON Schema cannot express (06 §6.9) | `tests/` (via `load_str`) | no |
 | Contract (hook) | hook vs a **mock checker** (scripted binary): spawn success/fail, timeout kill + grace, garbage/oversize/empty stdout, non-zero exits (incl. 2), schema-violating verdict, wrong `invocationId` echo, concurrency cap, tighten-only proof, cache TTL, deny budget | `tests/contract` (hook repo) | no |
 | Integration | real OpenCode: allowlist scenario, deny with visible reason in native prompt, `onCheckerError: "deny"` drill (non-spawnable checker path), project-config-ignored warning | `tests/integration` (manual/CI with `opencode run`) | yes |
@@ -30,6 +29,28 @@ environment expansion; empty and invalid later inputs; aggregate byte and
 profile/rule budgets; minimum evidence/diagnostic limits; independent reference
 validation; and exit 2 with empty stdout on any configuration error.
 
+### Ordered argv and opt-in Bash noexec
+
+Configuration v4 tests MUST exercise the loader, evaluator and verdict validator:
+
+- Allow both `bash -n [--] script.sh` and `command -v [--] name` with explicit
+  narrow policies, including equivalent quoted/escaped operands.
+- Prevent inherited permission for reordered operands, misplaced `--`, `+n`,
+  clusters, repeated flags, extra operands, interactive forms and code execution.
+- Retain unresolved operands, inherited assignments/redirects, malformed syntax
+  and resource limits as barriers to a noexec allow.
+- Keep independent coverage for assignments, redirects, paths, facts and children.
+- Verify existing v4 behavior without opt-in, no new permission from existing allows
+  under the enabled mode, complete-but-ask without a qualifying rule, and deny/ask
+  dominance over the new allow.
+- Verify explicit classification migration through restrictive and nested-part
+  predicates; output MUST remain a valid verdict envelope.
+- Reject null/malformed ordered constraints, unsupported placement, unknown mode,
+  non-Bash enrollment, and missing or positive-arity `-n` declarations.
+
+Canonical v4 schema fixtures, engine mirrors and the active grammar snapshot MUST
+agree. Default policies remain unchanged.
+
 ## 10.2 Golden format
 
 ```jsonc
@@ -37,23 +58,23 @@ validation; and exit 2 with empty stdout on any configuration error.
 {
   "letter": { "version": 1,
               "invocation": { "id": "t1", "sessionID": "s1", "projectDir": "/repo" },
-              "action": "shell",
+               "action": "shell",
               "commands": [{ "index": 0, "raw": "git push --force origin main", "cwd": "/repo" }] },
-  "expect": { "protocol": "shell-warden.verdict.v2",
+  "expect": { "protocol": "shell-warden.verdict.v3",
               "result": { "verdict": "deny", "message": "contains:forbidden",
                           "commands": [{ "index": 0, "ruleId": "git/deny-force-push" }] } }
 }
 ```
 
 The runner executes the built `shell-warden` binary with
-`examples/configs/shell-warden.example.jsonc` (the single shipped v2 example) and letter-in →
+`examples/configs/shell-warden.example.jsonc` (configuration v4) and letter-in →
 verdict-out per case; the runner diffs actual vs `expect` (subset match; extra fields
 ignored; an expected element carrying an `index` anchors to the actual element at that
 position of the parent array; `expect.message` supports a `contains:` prefix for substring
 assertions). Every rule in the example config MUST have at least one positive and one
 negative case. Spawn latency is recorded per case (§10.6).
 
-## 10.3 Required adversarial cases (v2)
+## 10.3 Required adversarial cases
 
 | Case | Expected |
 |---|---|
@@ -89,56 +110,46 @@ negative case. Spawn latency is recorded per case (§10.6).
 | deny budget: 4th deny of the same rule | hook silent; request to human (ADR-0010) |
 | stale allow after rules tightening | uncached next check sees new rules; cached allow bounded by TTL — I9 |
 
-### 10.3.1 Schema definition and fixture matrix
+### 10.3.1 Configuration schema and fixture matrix
 
-Each fixture file lives under `valid/<Definition>/` or `invalid/<Definition>/`; the directory
-name selects the schema `$defs` entry. Array-valued fixture files contain one case per union arm
-and the fixture runner validates every element independently. `Config` selects the root schema.
+`schemas/shell-warden.config.v4.schema.json` is the canonical, directly maintained
+schema. `scripts/generate-shell-warden-v4.mjs` generates complete configurations
+from native v4 recipes under `schemas/fixtures/shell-warden.config.v4/`.
+The manifest identifies every fixture and its expected loader outcome (`valid`);
+`schemaValid`, when present, supplies a distinct schema outcome.
 
-| Engine type / contract concern | Schema definition | Fixture family |
-|---|---|---|
-| argument predicates | `ArgumentsMatcher` | `ArgumentsMatcher` |
-| positional remainder policy | `RemainderPolicy` | `RemainderPolicy` |
-| string/path token selectors | `TokenSelector` | `TokenSelector` |
-| lexical path selector arms, including `exact` | `PathSelector` | `PathSelector` |
-| ordinary option predicates | `OptionsMatcher` | `OptionsMatcher` |
-| zero-arity option coverage | `OptionCoverage` | `OptionCoverage` |
-| positive-arity option coverage | `PositiveArityOptionCoverage` | `PositiveArityOptionCoverage` |
-| replacement for old `ValuesCoverage` | `OptionValueCoverage` | `OptionValueCoverage` |
-| complete allow option policy | `OptionsCoverage` | `OptionsCoverage` |
-| redirect structure and target paths | `RedirectPolicy`, `RedirectPolicyOverride` | `RedirectPolicy`, `RedirectPolicyOverride` |
-| ordinary redirect predicates (`any`, `all`) | `RedirectMatcher` | `RedirectMatcher` |
-| lexical path coordinates and policies | `PathCoordinateSelector`, `PathPolicy` | `PathCoordinateSelector` |
-| ordinary lexical-path predicates (`any`) | `PathsMatcher` | `PathsMatcher` |
-| positional path coordinates | `PositionalCoordinate` | `PositionalCoordinate` |
-| ordinary environment predicates (`any`) | `EnvironmentMatcher` | `EnvironmentMatcher` |
-| environment occurrence coverage | `EnvironmentPolicy` | `EnvironmentPolicy` |
-| ordinary typed fact predicates (`any`) | `FactsMatcher` | `FactsMatcher` |
-| typed analyzer-fact coverage | `FactPolicy`, `TypedValueSelector` | `FactPolicy`, `TypedValueSelector` |
-| ordinary nested-part predicates (`any`) | `NestedPartsMatcher` | `NestedPartsMatcher` |
-| nested executable-part coverage | `NestedPartPolicy` | `NestedPartPolicy` |
-| ask/deny rule composition | `Rule` | `Rule` |
-| fail-closed allow composition | `AllowMatch` | `AllowMatch` |
-| complete configuration | `Config` | `Config` |
+The corpus MUST retain contextual-parameter, executable-enrollment, option-value,
+bounded-path, positional-range and ordered-argv cases. Invalid cases MUST isolate
+the violated constraint, including malformed unions, unknown keys, nulls,
+unsupported placements and exceeded bounds. Version rejection uses an otherwise
+valid configuration with the generic unsupported version `999`.
 
-Named invalid fixtures MUST cover nested Serde-like unions, unknown keys, missing
-positive-arity value policy, out-of-range `byPosition` length, inline arity above one, duplicate
-canonical option policies, unsupported regex syntax, type coercion attempts, multi-arm unions,
-bad redirect override composition, incomplete coordinates/policies, and fail-open omissions.
 The pinned validator MUST instantiate `ajv/dist/2020` from `ajv@8.17.1` with
 `coerceTypes: false`; running a draft-07 validator or enabling coercion is not equivalent.
+Generator check mode MUST detect missing, changed and unexpected fixture JSON
+without writing. Schema validation MUST use schema expectations rather than
+mistaking semantic-only loader rejection for a schema rejection.
 
-### 10.3.2 Release-binary embedding of definition-scoped fixtures
+### 10.3.2 Release-binary conformance and structural drift
 
-The fixture matrix in section 10.3.1 validates public schema definitions. A fixture that is valid for its selected `$defs` entry is definition-valid. Definition validity does not by itself establish that the value can be embedded in a complete `Config` and evaluated by the release binary.
+`tests/config_v4/run.cjs` MUST process every manifest fixture through the real
+release `shell-warden` binary. Valid configurations MUST exit 0 with a supported
+verdict envelope and matching invocation ID. Invalid configurations MUST exit 2
+with empty stdout and configuration-error diagnostics. A write-side EPIPE is
+acceptable only when those independent rejection conditions hold; signals and
+other process errors MUST fail the gate.
 
-The release conformance harness MUST process every fixture case through the real release `shell-warden` binary. Each probe MUST use a one-file temporary configuration containing the case under test and no unrelated configuration state. The harness MUST fail loudly if the processed fixture count differs from 68 cases or if the behavioral-probe count differs from 19 probes. It MUST NOT skip a fixture because its selected definition has no compatible complete-config host.
+Canonical fixtures and engine mirrors MUST agree. The neutral structural parser
+reads the `shell-warden-config-grammar: begin/end` markers in the Rust source.
+`generate-shell-warden-v4-grammar.py --check --grammar-file PATH` MUST compare
+against the canonical v4 snapshot, resolved from the docs checkout independently
+of the caller's working directory. Check mode MUST NOT write: equality exits 0,
+drift exits 1, and malformed or missing input exits 2.
 
-For a definition-valid case that can be embedded in a complete configuration, the binary MUST exit 0. An invalid fixture MUST be rejected before command evaluation and the binary MUST exit 2. Every known-valid adapter control MUST exit 0.
-
-The `TypedValueSelector` integer, number, boolean, and path cases are definition-valid but embedding-semantic-invalid. The shipped analyzer fact catalog has no compatible host for those selector types. The harness MUST embed and process each of those four cases, require exit 2, and require selector/catalog mismatch diagnostics. These are expected semantic rejections. They MUST NOT be counted as skipped fixtures, valid complete configurations, or product failures.
-
-All other expected outcomes remain fail-closed. Any unexpected exit code, missing selector/catalog diagnostic for one of the four specified cases, fixture-count drift, probe-count drift, or verdict mismatch MUST fail the release gate.
+Active CI MUST run configuration generation checks, schema validation, structural
+parser/CLI tests and real-binary conformance. Supported verdict generation and
+semantic validation use independent entrypoints and do not supply configuration
+inputs.
 
 ### 10.3.3 Executable spellings and retained wrappers
 
@@ -177,7 +188,8 @@ The active v4 full-config fixture manifest distinguishes schema validity
 (`valid`). The schema validator MUST check the former; release-binary
 conformance MUST check the latter. Basename groups, analyzer compatibility,
 bare-only export, and UTF-8 byte limits include schema-valid semantic rejections.
-Historical v2/v3 configuration fixtures and snapshots remain unchanged.
+Active configuration verification MUST run using only the configuration v4
+schema, fixture recipes and snapshot.
 
 Contextual-parameter cases MUST cover enrolled bare and absolute shell parents,
 independent parent/child grants, dynamic-code blocking, unsupported `env`
