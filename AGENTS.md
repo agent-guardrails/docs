@@ -18,8 +18,16 @@ Per the org rules ([agent-guardrails/.github/AGENTS.md](https://github.com/agent
   `spec/<family>/` **and** `schemas/` in the same change. Schema and spec change together, never
   separately.
 - **An architectural choice was made** (options were actually weighed) → new ADR in `adr/` with the
-  next sequential number, MADR structure, `Status: Accepted`. Never edit an Accepted ADR — supersede
-  it with a new one ("Supersedes NNNN").
+  next sequential number.
+- New ADRs use MADR and start with `Status: Proposed`.
+- A new ADR remains proposed while its introducing PR is unmerged,
+  regardless of the status written in the file. It may be revised,
+  consolidated with other proposed ADRs, renumbered, or removed during review.
+- Acceptance takes effect only when the approved ADR is merged into
+  the default branch. Set `Status: Accepted` as part of that merge.
+- An ADR previously accepted and merged into the default branch is immutable.
+  Change its decision through a new ADR with an explicit `Supersedes NNNN`
+  reference. Opening a new PR does not make an existing accepted ADR editable.
 - **A new product/project starts** → add it to the README products table and create a
   `spec/<family>/` skeleton.
 - **A design draft is needed** → `design/<topic>.md` only when the work enters the roadmap;

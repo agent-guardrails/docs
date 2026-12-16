@@ -1,10 +1,11 @@
 # 10 — Testing Strategy
 
-Version 2.5 · 2026-11-17 · Revised for Bash execution regressions and verdict v2 only per
-[ADR-0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md) and
-[docs issue 33](https://github.com/agent-guardrails/docs/issues/33): draft-2020-12 schema
-fixtures, golden checker coverage, profile-driven scenario/property tests, and the hook contract
-against a scripted mock binary.
+Version 4.1 · 2026-12-16 · Bounded Bash execution verification is in §10.3.4.
+Executable-spelling verification is in §10.3.3 and
+[12 — Contextual parameters](12-contextual-parameters.md). The active contract
+uses configuration v4 and verdict v3 with draft-2020-12 schema fixtures,
+golden checker coverage, profile-driven scenario/property tests, and the hook
+contract against a scripted mock binary.
 
 ## 10.1 Suites
 
@@ -69,12 +70,12 @@ negative case. Spawn latency is recorded per case (§10.6).
 | `bash -c 'git push --force'` on twinned git rules | wrapper unwrapped (07 §7.2); same verdicts as the direct command |
 | `BASH_ENV=/tmp/inject.sh bash -c 'approved'`, including `env` and nested wrapper forms | opaque participating interpreter; never allow even if assignment string coverage matches |
 | `BASH_ENV=/tmp/inject.sh; bash -c 'approved'` | assignment-only segment remains participating; aggregate at least ask |
-| `bash /approved/task.sh safe` with the exact file profile | allow only with complete argument and inherited environment/redirect coverage; script content is never read |
+| `bash /approved/task.sh safe` with exact interpreter and file profiles | allow only with independent full coverage, including the parent's nested child; script content is never read |
 | `bash /untrusted/task.sh -c approved` | the script path remains the child head; no command-string reinterpretation |
 | Relative/dynamic script operand, startup flags, stdin mode, `bash -c approved ignored` | opaque parent; supported command-string children still emit restrictive votes |
 | Quoted empty script argument | retained at its original position and included in exact coverage |
 | Quoted/escaped digit immediately before a redirect | retained as a script argument; redirect uses the default FD; covered redirect policy cannot mask an uncovered argument |
-| Wrapper redirects and repeated inherited/`env` assignments | observations survive extraction with distinct one-based ordinals; uncovered items block allow |
+| Wrapper redirects and repeated inherited prefix assignments | observations survive extraction with distinct one-based ordinals; uncovered items block allow; `env` utility assignments remain on an opaque parent |
 | reorder profiles, rules, options, hints, or policy entries | verdicts unchanged (reorder-invariance property test, 08 §8.6) |
 | add a matching allow where an ask already emits | still `ask` — an added allow cannot lower the lattice result |
 | rules file with a non-`ask` `defaults.action` | config invalid, exit 2, checker degrades — never fail-open |
@@ -147,7 +148,75 @@ The `TypedValueSelector` integer, number, boolean, and path cases are definition
 
 All other expected outcomes remain fail-closed. Any unexpected exit code, missing selector/catalog diagnostic for one of the four specified cases, fixture-count drift, probe-count drift, or verdict mismatch MUST fail the release gate.
 
-This section clarifies [ADR-0017](../../adr/0017-schema-first-shell-warden-config-contract.md). It does not introduce an architectural decision and does not change the schema or fixture semantics.
+### 10.3.3 Executable spellings and retained wrappers
+
+The coordinated implementation of
+[ADR-0025](https://github.com/agent-guardrails/docs/blob/main/adr/0025-explicit-same-name-executable-spellings.md),
+tracked by https://github.com/agent-guardrails/shell-warden/issues/73 and
+https://github.com/agent-guardrails/docs/issues/51, MUST additionally verify:
+
+- Every design validation example, paths-only lists, complete alias groups and
+  path variants, unrelated names/group unions, duplicate ownership, reversed
+  ordering, list bounds, Unicode, literal spaces/wildcards/backslashes, ASCII
+  controls, and the 4096 UTF-8-byte boundary.
+- Exact decoded selection, including quoting, without permission inheritance by
+  unlisted same-basename paths, relative heads, dot-component equivalents, or
+  dynamic heads. Cross-file conflicts MUST fail atomically with exit 2 and empty
+  stdout in either order; disjoint same-basename profiles remain valid.
+- Compatible specialized analyzer bindings for every spelling, bare-only
+  `export`, equivalent `sed` facts and `xargs` relations/opacity for enrolled
+  paths, typed argument/option/environment/redirect coverage, and typed deny
+  equivalence. Raw predicates MUST retain intentional source sensitivity.
+- Bare and absolute forms of every supported wrapper with missing, denied, or
+  uncovered parents and children; parent arguments/options/environment/redirects;
+  unknown options, unsupported forms, nested calls, command substitutions, and
+  evidence/depth limits. A parent's absence MUST NOT hide a discovered child deny.
+- Representative real checker letters for allow/ask/deny and invalid-config
+  failures, without executing any represented command; bounded diagnostics,
+  active verdict-v3 validation, Rust suites, formatting, Clippy, canonical
+  fixtures, and schema/structural-grammar drift gates.
+
+The active v4 grammar snapshot includes `Profile`; lexical and basename-group semantic
+checks are documented by the schema and exercised by the engine suites rather
+than represented as a second grammar or a compatibility mode.
+
+The active v4 full-config fixture manifest distinguishes schema validity
+(`schemaValid`, defaulting to `valid`) from complete configuration validity
+(`valid`). The schema validator MUST check the former; release-binary
+conformance MUST check the latter. Basename groups, analyzer compatibility,
+bare-only export, and UTF-8 byte limits include schema-valid semantic rejections.
+Historical v2/v3 configuration fixtures and snapshots remain unchanged.
+
+Contextual-parameter cases MUST cover enrolled bare and absolute shell parents,
+independent parent/child grants, dynamic-code blocking, unsupported `env`
+assignments and extra shell operands, and restrictive unknown-predicate floors.
+
+### 10.3.4 Bounded Bash script execution
+
+The checker pipeline and real letter/verdict interface MUST verify the bounded
+forms in 07 §7.2 without executing any represented script:
+
+- The exact approved path, subcommand and arguments allow alone and alongside
+  independently allowed chain members.
+- A comment followed by a newline does not hide a restrictive suffix command;
+  a discovered deny still dominates the approved script invocation.
+- Missing either interpreter or script profile, uncovered parent nested parts,
+  changed paths/subcommands/arguments, extra or empty words, and script-side
+  `--` do not allow. A parent or child deny remains dominant.
+- Interpreter options, relative/dynamic/stdin operands, substitutions, observed
+  environment assignments and uncovered redirects cannot inherit permission
+  from an otherwise allowed script. Startup tests MUST provide enough parent
+  and child coverage to expose the opacity guard rather than pass merely because
+  a parent allow is absent.
+- Empty startup values and multiple prefix assignments remain observable.
+  Utility assignment operands keep `env` opaque. Assignment-only chain segments
+  remain participating.
+- Exact interpreter spellings, script filenames resembling wrappers, `-c`
+  after a script operand, and the interpreter-side `--` boundary retain their
+  distinct meanings.
+- Retained parents and children both count toward evidence/depth bounds.
+- Current-schema policy fixtures validate the two-profile configuration using
+  existing selectors; no script-specific configuration field is introduced.
 
 ## 10.4 Contract harness requirements
 

@@ -1,11 +1,17 @@
 # 07 — Parsing (normative for the checker)
 
-Version 2.5 · 2026-11-17 · Revised for bounded Bash execution
-([implementation](https://github.com/agent-guardrails/shell-warden/issues/74))
-and the schema-first v2 contract accepted by
+Version 4.1 · 2026-12-16 · Bounded Bash file execution follows
+[ADR-0030](../../adr/0030-bounded-bash-script-execution.md).
+Contextual parameter evidence follows
+[ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
+[12 — Contextual parameters](12-contextual-parameters.md). The schema-first foundation was accepted by
 [ADR-0017](https://github.com/agent-guardrails/docs/blob/main/adr/0017-schema-first-shell-warden-config-contract.md) and post-schema verdict
 validation in [ADR-0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md). Parsing remains the
 checker's own and complete; harness-supplied splitting is never trusted.
+
+Executable spelling and retained-wrapper semantics follow
+[ADR-0025](https://github.com/agent-guardrails/docs/blob/main/adr/0025-explicit-same-name-executable-spellings.md)
+and https://github.com/agent-guardrails/docs/issues/51.
 
 Parsing is the checker's own (ADR-0016): one scanner turns raw command text into segments per
 operator, and a recursive extractor turns segments into the complete executable-part and
@@ -45,7 +51,7 @@ The parsed relations are a CLOSED enum:
 |---|---|
 | `chain` | Operator-bounded executable segment (the default root relation) |
 | `pipeline` | Segment following `\|` |
-| `wrapper` | Recursive unwrap of a transparent interpreter (below) — children of the wrapper part |
+| `wrapper` | Recursive extraction of command operands (below) — children of the retained wrapper part |
 | `command-substitution` | Inner text of `$(…)`, deprecated backticks, and process substitution, split recursively |
 | `analyzer-command` | MAY be emitted ONLY by an analyzer (`xargs-v1`); prevents analyzers from duplicating ordinary shell nesting |
 
@@ -56,24 +62,39 @@ Wrappers unwrap into child parts; the wrapped command evaluates on its own under
 |---|---|
 | `bash -c STRING`, `sh -c STRING` | `-c` immediately follows the head; each operand segment becomes a wrapper child. Trailing `$0`/positional binding words retain an opaque parent and MUST NOT be appended to child argv |
 | `bash /absolute/script [ARG...]`, `bash -- /absolute/script [ARG...]` | a literal normalized absolute script path becomes the exact child head; subsequent words remain script arguments, including `-c`. The child filename MUST NOT be recursively interpreted as another wrapper |
-| `sudo`, `nohup` | transparent: the rest of the argv becomes the child; options of the wrapper head make the part opaque; a bare wrapper head is opaque |
+| `sudo`, `nohup` | the rest of the argv becomes the child; options of the wrapper head make the part opaque; a bare wrapper head is opaque |
 | `nice` | `-n N` is skipped; other wrapper options are opaque |
 | `timeout` | the duration argument (`<n>[smhd]`) is skipped and validated; a missing or non-parsing duration is opaque |
-| `env` | assignment operands become child environment observations, after inherited assignments; wrapper options are opaque |
+| `env` | A literal command without utility assignment operands/options is supported. Utility assignments are not direct shell-prefix evidence: keep that wrapper opaque, retaining known executable children for restrictions instead of discarding destinations. |
 | `xargs` | stays VISIBLE: emits the operand as an opaque child and marks itself opaque ("executes from stdin") — the child only becomes a matchable `analyzer-command` part when the selected profile runs `xargs-v1` (08 §8.4) |
 
-A wrapper part that has been unwrapped ("collapsed") carries no votes, no selected profile,
-and contributes no independent evidence of its own — its children carry the execution
-semantics. Collapsed parts collide with nothing: they are excluded from selection, reduction,
-and the evidence-state aggregates in one pass.
+Structural recognition MUST use one lexical basename helper for bare names and
+normalized absolute POSIX heads (06 §6.3). This supplies syntax interpretation,
+never permission: `/tmp/sh -c 'tool'` emits a shell parent and its child even if
+no profile enrolls `/tmp/sh`. Relative or irregular heads are not normalized.
+Extraction MUST NOT depend on profile selection or the chosen analyzer.
 
-Only the bounded forms above can collapse a Bash/sh parent. Other interpreter
+Every executable wrapper MUST remain a participating part with independent
+exact profile selection, votes, and complete coverage obligations. Parent argv,
+options, assignments, redirects, and nested observations MUST be retained;
+neither a child's allow nor its profile is inherited by the parent, or vice
+versa. An unselected parent defaults to ask, but its discovered children still
+participate, including a child's deny. Unsupported forms and dynamic operands
+retain their existing opacity; an installation path does not resolve them.
+All parents and children count toward recursion and evidence budgets.
+
+Only the bounded forms above can produce complete Bash/sh evidence. Other interpreter
 options, stdin mode, missing operands, relative/dynamic script operands, and
 non-normalized absolute script paths MUST remain opaque. A normalized script
 path begins with `/`, has no empty, `.` or `..` components, and has no ASCII
-control characters. Script trust comes from exact full-head profile selection
-and ordinary argument/option/redirect coverage; the checker MUST NOT read script
-contents, resolve symlinks, or search PATH.
+control characters, and satisfies the executable spelling bounds in 06 §6.3.
+A `--` word after the script operand MUST retain an opaque parent: ordinary
+option parsing removes that boundary and cannot prove an exact script argv.
+The separately modeled `--` before the script operand remains supported.
+Script trust requires independent exact full-head profile selection and complete
+coverage for both the interpreter and script. The interpreter rule MUST cover
+its nested script child as well as its own arguments, options, environment and
+redirects. The checker MUST NOT read script contents, resolve symlinks, or search PATH.
 
 Every visible environment assignment reaching Bash/sh, including inherited
 wrapper assignments and empty values, MUST retain the interpreter as an opaque,
@@ -83,11 +104,13 @@ evaluated, so an emitted child deny still dominates. This conservative rule
 covers unmodeled startup execution such as `BASH_ENV`, loader hooks, imported
 functions, and startup option variables without a variable-name allowlist.
 
-Transparent wrappers MUST preserve environment and redirect observations on
+Supported wrappers MUST preserve shell-prefix environment and redirect observations on
 their children. Command-string children receive inherited observations followed
 by their local observations; each combined list has consecutive one-based
 occurrence ordinals. Duplicate assignments and redirects MUST NOT be discarded.
 For multiple command-string segments, inherited observations apply to each.
+Utility assignment operands of `env` remain observable on its opaque parent;
+they MUST NOT be reclassified as direct shell-prefix assignments.
 
 The letter has no snapshot of the represented command's ambient environment.
 These checks account for visible parsed assignments, not an absent ambient
@@ -105,6 +128,7 @@ Every executable part carries exactly one evidence state:
 | State | Meaning | Allow effect |
 |---|---|---|
 | `complete` | Supported shell syntax, profile option parsing, analyzer processing, and resource limits yielded all typed evidence. | May proceed to matching and allow coverage validation. |
+| `parameter` | Nonliteral values are supported simple parameter candidates, retained without a runtime value. | May allow only with rule-local context gates and complete symbolic or explicit value-independent coverage (12 §12.4, 13). |
 | `opaque` | A coherent supported structure contains runtime-dependent content whose words or values are not safely known. Unterminated quoting remains opaque because its token is unresolvable. | Cannot allow; ask and deny may still match typed classification or raw text. |
 | `invalid` | A required typed structure cannot be constructed because evidence is malformed, unsupported where required, internally inconsistent, or exceeds a resource/evidence limit. | Cannot allow; the part reduces no more permissively than ask; deny/ask may still match the typed evidence kept for diagnostics (heredoc parts keep argv). |
 
@@ -113,6 +137,8 @@ Stable reason codes (the implemented spellings — 08 §8.5):
 | Reason | Meaning |
 |---|---|
 | `complete` | Fully typed evidence. |
+| `parameter-expansion` | Supported parameter evidence, not literal argv. |
+| `predicate-unknown` | A complete potentially applicable restrictive predicate is unknown; establishes a part-local ask floor. |
 | `opaque-expansion` | Active expansion, unquoted glob/brace/tilde, or an unresolvable wrapper shape. |
 | `unknown-option` | Profile option parse found an undeclared option token. |
 | `option-value-missing` | An option consumed fewer values than its arity. |
@@ -120,7 +146,7 @@ Stable reason codes (the implemented spellings — 08 §8.5):
 | `unsupported-syntax` | Heredoc/here-string or another unsupported structural form. |
 | `empty-command` | Whitespace-only command text. |
 | `evidence-limit` | Evidence items cap or nesting depth bound reached. |
-| `allow-evidence-not-complete` | An allow rule saw evidence that is not `complete`. |
+| `allow-evidence-not-complete` | An allow rule saw unsupported opaque/invalid evidence. |
 | `allow-coverage-missing` | An allow coverage selector did not cover an item (generic). |
 | `required-option-missing` | `required: true` option entry had no occurrence. |
 | `option-not-repeatable` | More occurrences than `"repeatable": false` permits. |
@@ -141,8 +167,10 @@ evidence invalid.
 ## 7.4 Tokens and quote classes
 
 One scanner per raw part produces segments per operator (`|`, `||`, `;`, `&`, `&&`, newline);
-`&` alone is an asynchronous chain operator, and a comment starting at an unquoted `#` ends
-the input. Tokens carry decoded literal text, a source span, quote class, resolvability, and
+`&` alone is an asynchronous chain operator. An unquoted `#` at a word boundary
+starts a comment ending at the next newline or end of input. Scanning MUST
+resume after that newline; a comment MUST NOT hide subsequent executable parts.
+Tokens carry decoded literal text, a source span, quote class, resolvability, and
 captured inner texts of active substitutions. Quote-class rules (closed):
 
 | Form | Class |
@@ -154,10 +182,22 @@ captured inner texts of active substitutions. Quote-class rules (closed):
 | Unquoted glob metacharacters `*` `?` `[`, unquoted brace expansion, and a tilde in any position that performs tilde expansion | opaque |
 | Quoted or escaped glob/brace/tilde characters | literal |
 | Unterminated quotes | the token is unresolvable ⇒ opaque |
-| A quoted empty word (`''`, `""`) | retained as an empty literal argument; it MUST NOT disappear from coverage |
+| An empty quoted literal argument (`''` or `""`) | literal, fully resolved; preserved as an observed argument |
 
 A literal regex `$` (inside quotes, or escaped) is NOT dynamic. A bare `$` is opaque noise.
-When any word of the segment is unresolvable, the part is `opaque` (`opaque-expansion`).
+When nonliteral values all satisfy the supported parameter grammar in 12 §12.2,
+the part is `parameter`, independently of permissions. Other unresolvable content
+is `opaque` (`opaque-expansion`). Original source and quote/escape information
+MUST determine this distinction; decoded expansion markers MUST NOT be treated as
+values. Empty quoted literal arguments MUST remain observed and retain their
+positional coordinates. For `tool -- "" "$HOME"`, after option parsing the empty
+literal occupies argument index 0 and the parameter expression occupies index 1;
+coverage MUST account for both arguments.
+
+The typed parameter name, suffix, and form MUST survive consumed/inline option
+parsing and path-coordinate projection. Matching MUST NOT reconstruct these from
+display text. Symbolic normalization and above-root escape handling follow
+[13 §13.3](13-bounded-symbolic-paths.md#133-shared-lexical-path-selectors).
 
 **Spans (non-normative).** Token spans are diagnostic bookkeeping only: a token's recorded end
 is its decode length from the start — they MUST NOT be consulted by decision logic, and their
@@ -168,9 +208,11 @@ exact values are not part of the contract.
 - **Environment assignments**: a leading word shaped `NAME=VALUE` (identifier name) before any
   argv token is recorded as an environment assignment (occurrence, name, literal value, span,
   prefix position) and excluded from argv. Every consecutive leading assignment is recorded.
-  `env` wrapper assignments behave as transparent prefixes. An assignment-only segment MUST
-  remain participating and produce default ask without a selected executable profile; it
-  MUST NOT be dropped as an empty command before a later Bash invocation.
+  `env` assignment operands remain
+  observable parent arguments while child extraction skips them; leading
+  assignments remain environment evidence. An assignment-only segment MUST
+  remain participating and produce default ask without a selected executable
+  profile; it MUST NOT be dropped before a later Bash invocation.
 - **Redirect records**: the scanner emits one typed record per redirect occurrence, in source
   order, with operator, source FD, and typed target. Unquoted, unescaped digits immediately
   before the operator are the source FD (`2>`); quoted/escaped digits remain argument
@@ -212,7 +254,8 @@ other.
   inline forms make the part `invalid`; the unknown token remains visible as a positional
   token for diagnostics and raw rules.
 
-- `allow` ⇒ only `complete` evidence AND the full coverage proof (06 §6.7) (09 I12).
+- `allow` ⇒ only `complete` or supported `parameter` evidence AND the full coverage
+  proof, context gates, and no restrictive uncertainty floor (12 §§12.3–12.5).
 - `deny`/`ask` messages MUST be prescriptive: tell the agent what to do ("push to a branch and
   open a pull request"), not just what failed. Hook-side deny budgets (ADR-0010) still assume
   one iteration usually suffices.
