@@ -1100,7 +1100,8 @@
           },
           "additionalProperties": false
         }
-      ]
+      ],
+      "$comment": "Coverage cannot authorize unmodeled Bash/sh startup context: visible interpreter assignments retain opaque evidence. Utility assignments keep env opaque rather than becoming shell-prefix evidence (spec/shell-warden/07-command-parsing.md section 7.2)."
     },
     "RedirectEntry": {
       "type": "object",
@@ -2069,7 +2070,8 @@
           "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/ExecutableSpelling"
-          }
+          },
+          "$comment": "Exact decoded heads select interpreter parents and literal absolute script children independently for bounded Bash file invocations. Both need full coverage; an allowed script never authorizes its parent. No content or filesystem identity is established (spec/shell-warden/07-command-parsing.md section 7.2)."
         },
         "options": {
           "type": "object",

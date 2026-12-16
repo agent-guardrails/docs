@@ -36,6 +36,8 @@ schema.$comment = "Bounded symbolic expressions, anchored path glob, whole-list 
 const d = schema.$defs;
 d.Config.properties.version.const = 4;
 d.Config.description = d.Config.description.replace("v2 policy document", "v4 policy document");
+d.Profile.properties.executables.$comment = "Exact decoded heads select interpreter parents and literal absolute script children independently for bounded Bash file invocations. Both need full coverage; an allowed script never authorizes its parent. No content or filesystem identity is established (spec/shell-warden/07-command-parsing.md section 7.2).";
+d.EnvironmentCoverage.$comment = "Coverage cannot authorize unmodeled Bash/sh startup context: visible interpreter assignments retain opaque evidence. Utility assignments keep env opaque rather than becoming shell-prefix evidence (spec/shell-warden/07-command-parsing.md section 7.2).";
 const name = "[A-Za-z_][A-Za-z0-9_]{0,127}";
 const reference = `\\$(?:${name}(?![A-Za-z0-9_])|\\{${name}\\})`;
 const end = "(?![\\s\\S])";
@@ -207,6 +209,36 @@ anyNotVector("exact-and-prefix", false, (_c, r) => {
 }, true);
 vector("arguments-any-not-on-allow", false, (_c, r) => {
   r.match.arguments.anyNot = { coordinate: { index: 0 }, value: { regex: ".*" } };
+});
+vector("bash-script", true, c => {
+  c.profiles = [
+    {
+      id: "bash", executables: ["bash"], options: {},
+      rules: [{
+        id: "list-items", action: "allow",
+        match: {
+          arguments: { exact: ["/opt/tools/service-cli.sh", "list-items", "123"] },
+          options: { none: true }, environment: { none: true },
+          paths: { none: true }, facts: { none: true },
+          nestedParts: { all: [{
+            relation: "wrapper", occurrence: 1, profile: "service-cli",
+            classification: "complete", verdict: "allow",
+          }] },
+        },
+      }],
+    },
+    {
+      id: "service-cli", executables: ["/opt/tools/service-cli.sh"], options: {},
+      rules: [{
+        id: "list-items", action: "allow",
+        match: {
+          arguments: { exact: ["list-items", "123"] },
+          options: { none: true }, environment: { none: true },
+          paths: { none: true }, facts: { none: true }, nestedParts: { none: true },
+        },
+      }],
+    },
+  ];
 });
 emit(prefix + "manifest.json", { fixtures });
 console.log(`${check ? "Verified" : "Generated"} ${files} v4 artifacts`);

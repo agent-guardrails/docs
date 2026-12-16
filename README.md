@@ -62,6 +62,7 @@ paths and direct v4 adoption without a built-in migrator or old-checker replay g
 | [0025](https://github.com/agent-guardrails/docs/blob/main/adr/0025-explicit-same-name-executable-spellings.md) | Exact executable lists with same-name installation paths | Accepted design; implementation pending |
 | [0028](adr/0028-bounded-symbolic-path-selectors.md) | Shared selectors and direct configuration v4 adoption | Accepted on merge |
 | [0029](adr/0029-positional-range-predicates.md) | Existential negation over shared positional coordinates ([design](design/shell-warden-positional-range-predicates.md)) | Accepted on merge; implementation pending |
+| [0030](adr/0030-bounded-bash-script-execution.md) | Bounded Bash script execution and opaque startup context | Proposed; coordinated implementation in https://github.com/agent-guardrails/shell-warden/issues/74 |
 
 ## Conventions
 

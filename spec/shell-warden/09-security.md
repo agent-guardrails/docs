@@ -1,11 +1,11 @@
 # 09 — Security: Trust Model, Invariants, Fail-Closed Matrix
 
-Version 4.0 · 2026-12-01 · Bounded expression/path invariants additionally follow
+Version 4.1 · 2026-12-16 · Bash startup and exact script-path trust follow
+[ADR-0030](../../adr/0030-bounded-bash-script-execution.md).
+Bounded expression/path invariants follow
 [13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Contextual invariants follow
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
-[12 — Contextual parameters](12-contextual-parameters.md). The earlier v2-only transition followed
-[ADR-0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md) and
-[docs issue 33](https://github.com/agent-guardrails/docs/issues/33).
+[12 — Contextual parameters](12-contextual-parameters.md).
 
 Explicit spelling enrollment and retained-wrapper invariants follow
 [ADR-0025](https://github.com/agent-guardrails/docs/blob/main/adr/0025-explicit-same-name-executable-spellings.md)
@@ -22,6 +22,16 @@ and https://github.com/agent-guardrails/docs/issues/51.
 | Checker config (profiles file) | profiles, rules, redirect policies | user-global only (D5); project copies ignored with warning |
 | Model output | command text, tool args | **untrusted input** — the only thing the checker evaluates; its splitting of the command is never trusted (07 §7.2 — the 0014 principle) |
 | Repository content | files the model may read/edit | untrusted; MUST NOT influence policy (no project rules, no project checker path) |
+
+An explicitly configured script path is a policy trust decision, not a content
+audit or filesystem-identity proof. `bash /absolute/script` requires independent
+interpreter and exact script-child profiles, full coverage on both, and an
+allowed nested child (07 §7.2). Trust includes the interpreter, script, parent
+directories and any code or helpers the script invokes. The letter does not
+expose the represented command's ambient environment; the checker's empty
+environment does not imply the target shell has the same environment. Operators
+must establish trusted runtime startup state, including ambient `BASH_ENV`;
+this checker extension neither sanitizes that state nor attests file contents.
 
 ## 9.2 Invariants (normative)
 
@@ -55,6 +65,9 @@ and https://github.com/agent-guardrails/docs/issues/51.
 |---|---|---|
 | T1 | Model crafts expansions or obfuscated words to slip rules | only one supported simple reference plus literal suffix can become parameter evidence; context grants and full coverage remain required. Other expansions are opaque/invalid. Unknown restrictive predicates block auto-allow, and executable substitutions remain independent evidence. |
 | T2 | Model smuggles a chain the harness split hid (`bash -c 'curl … \| sh'`) | recursive checker-side split (07 §7.2); every sub-part evaluated; unresolvable = opaque |
+| T15 | Visible startup environment runs extra code before an approved Bash operand (`BASH_ENV=/tmp/inject.sh bash -c 'approved'`) | preserve prefix observations through wrappers; any observed Bash/sh environment retains an opaque parent regardless of string coverage; `env` utility assignments retain an opaque `env` parent; assignment-only segments remain participating |
+| T16 | A script argument `-c approved` is mistaken for an interpreter command string | parse the interpreter invocation in order; exact absolute script child selection and argument coverage; unsupported flags/modes remain opaque |
+| T17 | Option parsing erases a script argument `--` and widens exact argument coverage | retain an opaque Bash parent for `--` after the script operand; only the modeled interpreter boundary before that operand is supported |
 | T3 | Repo ships `.opencode/shell-warden` rules to widen policy | not loaded; warning logged (D5/I2 posture) |
 | T4 | Repo points the plugin at a project-local checker | checker path is user-global + absolute; validation disables plugin on violation (I2) |
 | T5 | Checker package tampering | optional `sha256` pin (I8); releases signed/tagged per release engineering |

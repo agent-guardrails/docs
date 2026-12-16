@@ -1,11 +1,10 @@
 # 08 — Decision Pipeline (checker) & Hook Application
 
-Version 4.0 · 2026-12-01 · Configuration v4 behavior additionally follows
+Version 4.1 · 2026-12-16 · Bash execution preserves independent wrapper coverage
+(07 §7.2). Configuration v4 behavior follows
 [13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Contextual behavior follows
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
-[12 — Contextual parameters](12-contextual-parameters.md). The earlier v2-only transition followed
-[ADR-0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md) and
-[docs issue 33](https://github.com/agent-guardrails/docs/issues/33): rules vote inside the
+[12 — Contextual parameters](12-contextual-parameters.md). Rules vote inside the
 binary and reduce by the fixed lattice; there is no refinement phase, first-match semantics,
 configuration-order meaning, or compatibility grammar.
 
@@ -47,6 +46,12 @@ emits its vote.
    recognition, and everything after it positional. The parser does not infer aliases or option
    boundaries from token spelling. Unknown options, missing values, and invalid inline forms turn the part
    `invalid` (07 §7.3); the FIRST observed reason annotates the part.
+   For a recognized Bash file invocation (07 §7.2), the interpreter parent
+   retains the script path and every subsequent token as positionals: Bash
+   option recognition has ended at the script operand. Only the script child
+   applies its profile's option grammar to script arguments. A single modeled
+   `--` before the path is the interpreter boundary; a script-side `--` keeps
+   the interpreter opaque rather than disappearing from an exact argv proof.
 3. **No selected profile** ⇒ no rule of that part may run; the part reduces to the bare
    default ask, and its evidence state still contributes to the command's classification
    (§8.6).
@@ -54,7 +59,10 @@ emits its vote.
    exact complete decoded head and satisfy full coverage independently.
    Basename recognition grants nothing; a missing parent profile or parent
    allow, parent ask/deny, uncovered option/environment/redirect/nested part,
-   opacity, or overflow cannot be hidden by an allowed child.
+   opacity, or overflow cannot be hidden by an allowed child. Bash/sh with
+   visible assignments or unmodeled positional bindings MUST retain an opaque
+   participating parent. Assignment-only segments remain participating with
+   default ask; only parts without argv, assignments, or redirects are empty.
 5. **Analyzers**: when the selected profile declares an analyzer, the analyzer inspects the
    lexical basename and the post-option-parsing positionals and emits facts from its closed
    catalog. Only `xargs-v1` may additionally relabel an emitted child as an
