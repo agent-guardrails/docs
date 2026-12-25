@@ -63,8 +63,13 @@ keep their independent meanings and remain unchanged.
 
 The canonical v4 schema is maintained directly. Native v4 fixture recipes
 preserve separate schema-valid and loader-valid expectations; generic version
-rejection uses `999`. The verdict generator and validator have independent
-entrypoints. The structural grammar parser uses neutral source markers, while
+rejection uses `999`. The verdict v3 schema is also maintained directly, with
+native fixture recipes and independent generation and validation entrypoints.
+An isolated workspace containing only current verdict inputs can generate and
+validate the complete corpus. Fixture bytes and semantic expectations stay
+unchanged. Check mode rejects missing, modified or unexpected JSON in canonical
+and mirrored fixture trees without writing; generation never prunes mirror files.
+The structural grammar parser uses neutral source markers, while
 the v4 CLI owns the canonical snapshot. Its check mode does not write: equality
 returns exit 0, drift exit 1, and malformed or missing input exit 2.
 
@@ -80,4 +85,4 @@ Keep canonical v4 schema fixtures, engine mirrors and grammar snapshot synchroni
 
 See [ADR-0030](../adr/0030-order-sensitive-invocation-constraints.md) for invocation
 constraints and [ADR-0031](../adr/0031-self-contained-configuration-v4-tooling.md)
-for configuration tooling.
+for configuration and verdict tooling.

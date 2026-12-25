@@ -1,6 +1,6 @@
 # 10 — Testing Strategy
 
-Version 4.2 · 2026-12-14 · Configuration v4 verification uses self-contained
+Version 4.3 · 2026-12-26 · Configuration v4 verification uses self-contained
 draft-2020-12 schema fixtures, structural grammar checks, golden checker coverage,
 profile-driven scenario/property tests, and the supported hook contract.
 Executable-spelling verification is in §10.3.3 and
@@ -149,7 +149,13 @@ drift exits 1, and malformed or missing input exits 2.
 Active CI MUST run configuration generation checks, schema validation, structural
 parser/CLI tests and real-binary conformance. Supported verdict generation and
 semantic validation use independent entrypoints and do not supply configuration
-inputs.
+inputs. `schemas/shell-warden.verdict.v3.schema.json` MUST be maintained directly.
+The verdict fixture generator MUST use native v3 recipes and MUST NOT rewrite
+the schema. Isolated tests MUST prove that generation and validation work with
+only the current verdict schema and recipe code, preserving canonical fixture
+bytes and manifest expectations. Verdict fixture check mode MUST reject missing,
+modified and unexpected JSON in canonical and mirrored trees without writing.
+Generation MUST NOT prune unowned mirror files.
 
 ### 10.3.3 Executable spellings and retained wrappers
 
