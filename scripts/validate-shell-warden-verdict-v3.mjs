@@ -8,9 +8,7 @@ const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 if (require("ajv/package.json").version !== "8.17.1") throw new Error("Ajv 8.17.1 is required");
 const Ajv = require("ajv");
-const Ajv2020 = require("ajv/dist/2020");
 const json = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
-const config = new Ajv2020({ allErrors: true, strict: false }).compile(json("schemas/shell-warden.config.v3.schema.json"));
 const schema = new Ajv({ allErrors: true, strict: false }).compile(json("schemas/shell-warden.verdict.v3.schema.json"));
 const rank = (v) => ({ allow: 0, ask: 1, deny: 2 })[v];
 const invalid = new Set(["unknown-option", "option-value-missing", "invalid-inline-option", "unsupported-syntax", "empty-command", "evidence-limit"]);
@@ -78,10 +76,6 @@ export function accepts(text, expected) {
   return Boolean(schema(value)) && semanticErrors(value, expected).length === 0;
 }
 
-export function validateConfig(value) {
-  return Boolean(config(value));
-}
-
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const fixtureRoot = "schemas/fixtures/shell-warden.verdict.v3";
   const manifest = json(`${fixtureRoot}/manifest.json`);
@@ -90,12 +84,4 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (accepts(text, entry) !== entry.valid) throw new Error(`verdict fixture disagrees: ${entry.path}`);
   }
   console.log(`Validated ${manifest.fixtures.length} verdict v3 fixtures.`);
-  const configRoot = "schemas/fixtures/shell-warden.config.v3";
-  const policies = json(`${configRoot}/manifest.json`);
-  for (const entry of policies.fixtures) {
-    if (validateConfig(json(`${configRoot}/${entry.path}`)) !== (entry.schemaValid ?? entry.valid)) {
-      throw new Error(`config fixture disagrees: ${entry.path}`);
-    }
-  }
-  console.log(`Validated ${policies.fixtures.length} config v3 fixtures.`);
 }

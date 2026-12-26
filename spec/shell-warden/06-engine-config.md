@@ -1,14 +1,12 @@
 # 06 — Checker Configuration: Command Profiles (v4)
 
-Version 4.1 · 2026-12-05 · Bounded symbolic selectors and exact-list semantics follow
+Version 4.2 · 2026-12-14 · Bounded symbolic selectors and exact-list semantics follow
 [13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Contextual parameters follow
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
-[12 — Contextual parameters](12-contextual-parameters.md). The schema-first foundation was accepted by
-[ADR-0017](https://github.com/agent-guardrails/docs/blob/main/adr/0017-schema-first-shell-warden-config-contract.md), with normative
-verdict output updates under [ADR-0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md),
-and tracked by [docs#21](https://github.com/agent-guardrails/docs/issues/21). The accepted
-[configuration design](https://github.com/agent-guardrails/docs/blob/main/design/shell-warden-config-v2.md) defines the public shapes that
-this specification and the schema make normative.
+[12 — Contextual parameters](12-contextual-parameters.md). This specification and
+`schemas/shell-warden.config.v4.schema.json` define the current configuration
+contract. The schema is maintained directly; native v4 fixture recipes and
+structural grammar checks verify it independently.
 
 Executable spelling and wrapper coverage revision:
 [ADR-0025](https://github.com/agent-guardrails/docs/blob/main/adr/0025-explicit-same-name-executable-spellings.md),
@@ -167,6 +165,15 @@ A **profile** owns the complete lexical grammar and policy for one executable. I
   for a declared arity-1 option with `"inline": true`. For arity zero and arities two through
   four, `inline` MUST be absent or `false`; those positive arities always consume separate
   following tokens. Variadic, minimum/maximum arity, and option remainder forms do not exist.
+- **Invocation mode.** Optional `invocationMode` accepts only `"bash-noexec-v1"`.
+  Every enrolled spelling MUST have basename `bash`, and the profile MUST declare
+  alias `-n` with arity zero. This explicit opt-in enables the narrow syntax-check
+  recognition in 07 §7.2. Omission preserves legacy Bash opacity. It is not inferred
+  from option aliases or rule contents. Recognition changes the shared classification,
+  including what restrictive rules and parent `nestedParts` predicates observe;
+  owners MUST review classification-dependent restrictions when enabling it.
+  Even with this mode enabled, an allow for a newly recognized noexec invocation
+  MUST contain a matching `argv.exact` constraint (§6.7).
 - **Analyzer.** `analyzer` names one closed built-in: `generic-v1`, `sed-v1`, `export-v1`,
   `xargs-v1`. They are versioned evidence producers, never extension points, never verdict
   issuers, never policy loaders (§6.7, 08 §8.4). Implementation-owned, versioned compatibility
@@ -219,6 +226,7 @@ permission to another rule or configuration file.
 |---|---|
 | positional arguments | Literal or unresolved typed values remaining after the executable head, parsed options, and consumed option values are removed. Every unresolved value remains observed. Parameter operands need a literal grammar-recognized `--` boundary for allow (12 §12.3). |
 | option occurrences | Matched by canonical option ID. Every occurrence and every one of its values remains a separate evidence item; repeated options are never collapsed to first/last. |
+| `argv.exact` | Allow-only whole-list equality over decoded literal words after the executable head, before option parsing. Preserves original order, `--`, aliases, clusters, duplicates and empty words. Quotes/escapes are decoded; unresolved words cannot match. This is an additional constraint, not dimensional coverage. |
 | `arguments.exact` / `arguments.prefix` | Exact is whole-list equality for every action and hint, with length checked first. Prefix matches the listed beginning; allow prefix additionally needs remainder coverage. Sequence strings stay literal (13 §13.5). |
 | `arguments.containsAny` | **∃ token × ∃ glob** — some positional token matches some listed glob. Ask/deny only. |
 | `arguments.anyNot` | **∃ selected positional token** that fails one token selector; empty selection is no-match and negation preserves unknown (§6.6.1). Ordinary predicates only. |
@@ -349,6 +357,24 @@ coverage failure (08 §8.3). The following are REQUIRED of every allow rule:
   executable part is covered by required `relation`, `occurrence`, `profile`, `classification`,
   and reduced `verdict`.
 
+A rule MAY additionally constrain `match.argv` with the closed object
+`{"exact": [literalString, ...]}`. The array MAY be empty or contain duplicate
+strings; its length and every decoded word MUST equal the original argv after
+the executable head. Strings are literal, not globs or symbolic expressions.
+No prefix, remainder, or option normalization applies. Assignments and redirects
+are not argv words and retain independent coverage obligations. Explicit null,
+missing `exact`, unknown keys, and `argv` on ask/deny rules or fallback hints
+MUST be rejected. A failed ordered constraint records `allow-coverage-missing`.
+
+For example, separate `argv.exact` constraints `["-v", "go"]` and
+`["-v", "--", "go"]` distinguish command lookup from `command go -v`, even
+when the ordinary option/argument coverage is identical. Under the Bash mode,
+use `["-n", "script.sh"]` and `["-n", "--", "script.sh"]`. Every existing
+dimension above remains mandatory. Option-presence tests alone MUST NOT be
+treated as proof of invocation mode. The default option parser and rules without
+the new fields retain their existing semantics; adding a narrow rule does not
+revoke an existing broad allow.
+
 A partial match, a first-or-last-only match, or an unselected repeated occurrence does not
 qualify an allow. An allow rule MAY carry a `redirectPolicy` override; it is invalid on ask
 and deny.
@@ -460,10 +486,10 @@ MUST have at least one positive and one negative case.
 
 ## 6.12 Contract examples
 
-The complete minimal configuration fixture is
-`schemas/fixtures/shell-warden.config.v2/valid/Config/minimal.json`. Definition-scoped fixtures
-under the same tree exercise every selector arm without pretending that fragments are complete
-configurations. The following positive-arity option declaration is one `options` map value:
+Complete configuration fixtures live under
+`schemas/fixtures/shell-warden.config.v4/`, with schema and loader expectations
+in `manifest.json`. For example, `valid/argument-home.json` exercises an argument
+context grant. The following positive-arity option declaration is one `options` map value:
 
 ```json
 { "aliases": ["--rename"], "arity": 2, "inline": false }
@@ -485,6 +511,6 @@ Its corresponding `options.allowed` entry is:
 }
 ```
 
-These are schema-position fragments, not complete configurations. The complete fixture uses the
-same shapes in their documented positions. Nested implementation-enum wrappers,
-`values: { "none": ... }`, and `values.each` arrays are invalid v2 input.
+These are schema-position fragments, not complete configurations. Nested
+implementation-enum wrappers, `values: { "none": ... }`, and `values.each`
+arrays are invalid configuration v4 input.
