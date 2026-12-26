@@ -1,6 +1,8 @@
 # 07 — Parsing (normative for the checker)
 
-Version 4.0 · 2026-12-01 · Contextual parameter evidence follows
+Version 4.4 · 2026-12-26 · Bounded Bash file execution follows
+[ADR-0032](../../adr/0032-bounded-bash-script-execution.md).
+Contextual parameter evidence follows
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
 [12 — Contextual parameters](12-contextual-parameters.md). The schema-first foundation was accepted by
 [ADR-0017](https://github.com/agent-guardrails/docs/blob/main/adr/0017-schema-first-shell-warden-config-contract.md) and post-schema verdict
@@ -58,7 +60,8 @@ Wrappers unwrap into child parts; the wrapped command evaluates on its own under
 
 | Head | Unwrap |
 |---|---|
-| `bash -c`, `sh -c` | Only the fixed literal-script form is supported. Children use the same parser/evidence model; outer assignments and redirects remain coverage obligations. Extra operands or unsupported wrapper options keep the wrapper opaque while a known literal body still exposes restrictive children. `$0`/`$1` extras MUST NOT be appended as fabricated child argv/options. |
+| `bash -c STRING`, `sh -c STRING` | `-c` immediately follows the head; each operand segment becomes a wrapper child. Trailing `$0`/positional binding words retain an opaque parent and MUST NOT be appended to child argv |
+| `bash /absolute/script [ARG...]`, `bash -- /absolute/script [ARG...]` | a literal normalized absolute script path becomes the exact child head; subsequent words remain script arguments, including `-c`. The child filename MUST NOT be recursively interpreted as another wrapper |
 | `sudo`, `nohup` | the rest of the argv becomes the child; options of the wrapper head make the part opaque; a bare wrapper head is opaque |
 | `nice` | `-n N` is skipped; other wrapper options are opaque |
 | `timeout` | the duration argument (`<n>[smhd]`) is skipped and validated; a missing or non-parsing duration is opaque |
@@ -90,18 +93,59 @@ are filename characters. Clusters, extra options, `+n`, reordered switches,
 interactive forms, `sh`, and dynamic operands are not this supported form.
 No script file is opened, parsed or executed by this recognition.
 
-The candidate MUST retain legacy opacity until the exactly selected profile
+The candidate MUST retain opacity until the exactly selected profile
 enables `invocationMode: "bash-noexec-v1"` (06 §6.3). Activation MUST require
 complete current shell observations, including inherited assignments and redirects.
 It MUST NOT erase invalid syntax, evidence/depth overflow, unsupported expansion
-or another opacity cause. Existing `-c` extraction remains unchanged.
+or another opacity cause. Noexec recognition MUST NOT emit a script-execution
+child. Literal assignments remain subject to independent environment coverage;
+the unconditional startup-opacity rule below applies to command-string and
+file-execution forms, not to an activated noexec candidate.
 
 An activated invocation has one effective evidence classification shared by all
 rules, child reduction and wire aggregation. Ordinary option parsing still runs
 and can make it invalid. Every qualifying allow MUST supply `argv.exact` in addition
 to all other coverage. Recognition alone never emits a vote: complete evidence
-without a qualifying allow remains ask. Without explicit mode activation, both
-classification and legacy restrictive-rule behavior remain unchanged.
+without a qualifying allow remains ask. Without explicit mode activation, the
+noexec form remains opaque and restrictive rules retain their ordinary behavior.
+
+### Bash command-string and file execution
+
+Only the bounded execution forms and explicit noexec recognition above can
+produce complete Bash/sh evidence. Other interpreter
+options, stdin mode, missing operands, relative/dynamic script operands, and
+non-normalized absolute script paths MUST remain opaque. A normalized script
+path begins with `/`, has no empty, `.` or `..` components, and has no ASCII
+control characters, and satisfies the executable spelling bounds in 06 §6.3.
+A `--` word after the script operand MUST retain an opaque parent, even when
+an ordered `argv.exact` constraint is present. The separately modeled `--`
+before the script operand remains supported. Script trust requires independent
+exact full-head profile selection and complete coverage for both interpreter
+and script. The interpreter rule MUST cover its nested script child as well as
+its own arguments, options, environment and redirects. The checker MUST NOT
+read script contents, resolve symlinks, or search PATH.
+
+Every visible environment assignment reaching a Bash/sh command-string or
+Bash file-execution invocation, including inherited wrapper assignments and
+empty values, MUST retain the interpreter as an opaque,
+participating part (`opaque-expansion`). Covering that assignment with an allow
+selector MUST NOT override opacity. Supported children remain independently
+evaluated, so an emitted child deny still dominates. This conservative rule
+covers unmodeled startup execution such as `BASH_ENV`, loader hooks, imported
+functions, and startup option variables without a variable-name allowlist.
+
+Supported wrappers MUST preserve shell-prefix environment and redirect observations on
+their children. Command-string children receive inherited observations followed
+by their local observations; each combined list has consecutive one-based
+occurrence ordinals. Duplicate assignments and redirects MUST NOT be discarded.
+For multiple command-string segments, inherited observations apply to each.
+Utility assignment operands of `env` remain observable on its opaque parent;
+they MUST NOT be reclassified as direct shell-prefix assignments.
+
+The letter has no snapshot of the represented command's ambient environment.
+These checks account for visible parsed assignments, not an absent ambient
+execution context. The checker's own empty spawn environment does not establish
+that the represented shell command has an empty environment.
 
 Command substitution children emit BEFORE (in evaluation order of) the surrounding part.
 Shell and nested-part depth is bounded at 32; exceeding that bound makes affected evidence
@@ -153,8 +197,10 @@ evidence invalid.
 ## 7.4 Tokens and quote classes
 
 One scanner per raw part produces segments per operator (`|`, `||`, `;`, `&`, `&&`, newline);
-`&` alone is an asynchronous chain operator, and a comment starting at an unquoted `#` ends
-the input. Tokens carry decoded literal text, a source span, quote class, resolvability, and
+`&` alone is an asynchronous chain operator. An unquoted `#` at a word boundary
+starts a comment ending at the next newline or end of input. Scanning MUST
+resume after that newline; a comment MUST NOT hide subsequent executable parts.
+Tokens carry decoded literal text, a source span, quote class, resolvability, and
 captured inner texts of active substitutions. Quote-class rules (closed):
 
 | Form | Class |
@@ -191,12 +237,16 @@ exact values are not part of the contract.
 
 - **Environment assignments**: a leading word shaped `NAME=VALUE` (identifier name) before any
   argv token is recorded as an environment assignment (occurrence, name, literal value, span,
-  prefix position) and excluded from argv. `env` assignment operands remain
+  prefix position) and excluded from argv. Every consecutive leading assignment is recorded.
+  `env` assignment operands remain
   observable parent arguments while child extraction skips them; leading
-  assignments remain environment evidence.
+  assignments remain environment evidence. An assignment-only segment MUST
+  remain participating and produce default ask without a selected executable
+  profile; it MUST NOT be dropped before a later Bash invocation.
 - **Redirect records**: the scanner emits one typed record per redirect occurrence, in source
-  order, with operator, source FD, and typed target. Digits immediately before the operator
-  are the source FD (`2>`); absent digits mean the operator's default FD.
+  order, with operator, source FD, and typed target. Unquoted, unescaped digits immediately
+  before the operator are the source FD (`2>`); quoted/escaped digits remain argument
+  text. Without an IO-number token the redirect uses its operator's default FD.
 
 | Operator | Target kind |
 |---|---|

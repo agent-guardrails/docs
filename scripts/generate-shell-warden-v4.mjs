@@ -327,6 +327,36 @@ for (const [name, mutate] of [
     c.profiles[0].rules = [];
   }, true);
 }
+vector("bash-script", true, c => {
+  c.profiles = [
+    {
+      id: "bash", executables: ["bash"], options: {},
+      rules: [{
+        id: "list-items", action: "allow",
+        match: {
+          arguments: { exact: ["/opt/tools/service-cli.sh", "list-items", "123"] },
+          options: { none: true }, environment: { none: true },
+          paths: { none: true }, facts: { none: true },
+          nestedParts: { all: [{
+            relation: "wrapper", occurrence: 1, profile: "service-cli",
+            classification: "complete", verdict: "allow",
+          }] },
+        },
+      }],
+    },
+    {
+      id: "service-cli", executables: ["/opt/tools/service-cli.sh"], options: {},
+      rules: [{
+        id: "list-items", action: "allow",
+        match: {
+          arguments: { exact: ["list-items", "123"] },
+          options: { none: true }, environment: { none: true },
+          paths: { none: true }, facts: { none: true }, nestedParts: { none: true },
+        },
+      }],
+    },
+  ];
+});
 emit("manifest.json", { fixtures });
 for (const directory of [fixtureRoot, ...mirrors]) {
   for (const [relative, text] of artifacts) {

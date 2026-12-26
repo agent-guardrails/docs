@@ -64,6 +64,7 @@ paths and direct v4 adoption without a built-in migrator or old-checker replay g
 | [0029](adr/0029-positional-range-predicates.md) | Existential negation over shared positional coordinates ([design](design/shell-warden-positional-range-predicates.md)) | Accepted on merge; implementation pending |
 | [0030](adr/0030-order-sensitive-invocation-constraints.md) | Explicit ordered argv constraints and opt-in Bash noexec recognition | Accepted |
 | [0031](adr/0031-self-contained-configuration-v4-tooling.md) | Self-contained configuration v4 and verdict v3 tooling | Accepted |
+| [0032](adr/0032-bounded-bash-script-execution.md) | Bounded Bash script execution and opaque startup context | Accepted; implementation pending in https://github.com/agent-guardrails/shell-warden/issues/74 |
 
 ## Conventions
 

@@ -1,10 +1,11 @@
 # 10 — Testing Strategy
 
-Version 4.3 · 2026-12-26 · Configuration v4 verification uses self-contained
+Version 4.4 · 2026-12-26 · Configuration v4 verification uses self-contained
 draft-2020-12 schema fixtures, structural grammar checks, golden checker coverage,
 profile-driven scenario/property tests, and the supported hook contract.
 Executable-spelling verification is in §10.3.3 and
-[12 — Contextual parameters](12-contextual-parameters.md).
+[12 — Contextual parameters](12-contextual-parameters.md). Bounded Bash execution
+verification is in §10.3.4.
 
 ## 10.1 Suites
 
@@ -89,6 +90,15 @@ negative case. Spawn latency is recorded per case (§10.6).
 | `xargs rm -rf /` with `xargs-v1` and a nested `rm` profile denying exact `["/"]` + its recursive-force option | `deny` via the `analyzer-command` nested part joining the lattice |
 | `git status; git push --force` (chain in one raw) | split into parts; the `rm`-like deny part dominates the aggregate; parts recorded in `facts` diagnostics |
 | `bash -c 'git push --force'` on twinned git rules | wrapper unwrapped (07 §7.2); same verdicts as the direct command |
+| `BASH_ENV=/tmp/inject.sh bash -c 'approved'`, including inherited shell-prefix assignments through supported wrappers | opaque participating interpreter; aggregate never allows even if assignment string coverage matches |
+| `env BASH_ENV=/tmp/inject.sh bash -c 'approved'` | opaque participating `env` parent; its utility assignment does not require Bash itself to be opaque; aggregate never allows even if assignment string coverage matches |
+| `BASH_ENV=/tmp/inject.sh; bash -c 'approved'` | assignment-only segment remains participating; aggregate at least ask |
+| `bash /approved/task.sh safe` with exact interpreter and file profiles | allow only with independent full coverage, including the parent's nested child; script content is never read |
+| `bash /untrusted/task.sh -c approved` | the script path remains the child head; no command-string reinterpretation |
+| Relative/dynamic script operand, startup flags, stdin mode, `bash -c approved ignored` | opaque parent; supported command-string children still emit restrictive votes |
+| Quoted empty script argument | retained at its original position and included in exact coverage |
+| Quoted/escaped digit immediately before a redirect | retained as a script argument; redirect uses the default FD; covered redirect policy cannot mask an uncovered argument |
+| Wrapper redirects and repeated inherited prefix assignments | observations survive extraction with distinct one-based ordinals; uncovered items block allow; `env` utility assignments remain on an opaque parent |
 | reorder profiles, rules, options, hints, or policy entries | verdicts unchanged (reorder-invariance property test, 08 §8.6) |
 | add a matching allow where an ask already emits | still `ask` — an added allow cannot lower the lattice result |
 | rules file with a non-`ask` `defaults.action` | config invalid, exit 2, checker degrades — never fail-open |
@@ -200,6 +210,38 @@ schema, fixture recipes and snapshot.
 Contextual-parameter cases MUST cover enrolled bare and absolute shell parents,
 independent parent/child grants, dynamic-code blocking, unsupported `env`
 assignments and extra shell operands, and restrictive unknown-predicate floors.
+
+### 10.3.4 Bounded Bash script execution
+
+The checker pipeline and real letter/verdict interface MUST verify the bounded
+forms in 07 §7.2 without executing any represented script:
+
+- The exact approved path, subcommand and arguments allow alone and alongside
+  independently allowed chain members.
+- A comment followed by a newline does not hide a restrictive suffix command;
+  a discovered deny still dominates the approved script invocation.
+- Missing either interpreter or script profile, uncovered parent nested parts,
+  changed paths/subcommands/arguments, extra or empty words, and script-side
+  `--` do not allow. A parent or child deny remains dominant.
+- Interpreter options outside the modeled forms, relative/dynamic/stdin file
+  operands, substitutions, observed environment assignments on executing shell
+  forms and uncovered redirects cannot inherit permission from an allowed
+  script. Startup tests MUST provide enough parent and child coverage to expose
+  the opacity guard rather than pass merely because a parent allow is absent.
+- Empty startup values and multiple prefix assignments remain observable.
+  Utility assignment operands keep `env` opaque. Assignment-only chain segments
+  remain participating.
+- Exact interpreter spellings, script filenames resembling wrappers, `-n`/`-c`
+  after a script operand, and the interpreter-side `--` boundary retain their
+  distinct meanings. `argv.exact` distinguishes that boundary using original
+  argv, not the parsed positional view.
+- One profile can support independent file-execution and noexec rules. Noexec
+  does not emit a script-execution child or require the script's profile; its
+  own exact argv, mode and coverage remain mandatory. A nested noexec child
+  cannot hide an opaque executing parent with startup assignments.
+- Retained parents and children both count toward evidence/depth bounds.
+- Current-schema policy fixtures validate the two-profile configuration using
+  existing selectors; no script-specific configuration field is introduced.
 
 ## 10.4 Contract harness requirements
 
