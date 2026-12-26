@@ -90,7 +90,8 @@ negative case. Spawn latency is recorded per case (§10.6).
 | `xargs rm -rf /` with `xargs-v1` and a nested `rm` profile denying exact `["/"]` + its recursive-force option | `deny` via the `analyzer-command` nested part joining the lattice |
 | `git status; git push --force` (chain in one raw) | split into parts; the `rm`-like deny part dominates the aggregate; parts recorded in `facts` diagnostics |
 | `bash -c 'git push --force'` on twinned git rules | wrapper unwrapped (07 §7.2); same verdicts as the direct command |
-| `BASH_ENV=/tmp/inject.sh bash -c 'approved'`, including `env` and nested wrapper forms | opaque participating interpreter; never allow even if assignment string coverage matches |
+| `BASH_ENV=/tmp/inject.sh bash -c 'approved'`, including inherited shell-prefix assignments through supported wrappers | opaque participating interpreter; aggregate never allows even if assignment string coverage matches |
+| `env BASH_ENV=/tmp/inject.sh bash -c 'approved'` | opaque participating `env` parent; its utility assignment does not require Bash itself to be opaque; aggregate never allows even if assignment string coverage matches |
 | `BASH_ENV=/tmp/inject.sh; bash -c 'approved'` | assignment-only segment remains participating; aggregate at least ask |
 | `bash /approved/task.sh safe` with exact interpreter and file profiles | allow only with independent full coverage, including the parent's nested child; script content is never read |
 | `bash /untrusted/task.sh -c approved` | the script path remains the child head; no command-string reinterpretation |
