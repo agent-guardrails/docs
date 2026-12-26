@@ -1,6 +1,6 @@
 # Explicit order-sensitive invocation constraints
 
-Status: Proposed
+Status: Accepted
 
 ## Context and problem statement
 

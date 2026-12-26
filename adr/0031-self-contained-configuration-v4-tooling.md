@@ -1,6 +1,6 @@
 # Self-contained active contract tooling
 
-Status: Proposed
+Status: Accepted
 
 ## Context and problem statement
 
