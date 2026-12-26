@@ -1,7 +1,7 @@
 # 32. Model Bash script operands with exact-path trust and opaque startup context
 
 Date: 2026-12-26
-Status: Proposed
+Status: Accepted
 
 ## Context
 
