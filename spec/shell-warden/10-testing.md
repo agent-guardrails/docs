@@ -1,6 +1,7 @@
 # 10 — Testing Strategy
 
-Version 4.4 · 2026-12-26 · Configuration v4 verification uses self-contained
+Version 4.5 · 2026-12-26 · Precheck verification follows 14 and the requirements
+below. Configuration v4 verification uses self-contained
 draft-2020-12 schema fixtures, structural grammar checks, golden checker coverage,
 profile-driven scenario/property tests, and the supported hook contract.
 Executable-spelling verification is in §10.3.3 and
@@ -51,6 +52,32 @@ Configuration v4 tests MUST exercise the loader, evaluator and verdict validator
 
 Canonical v4 schema fixtures, engine mirrors and the active grammar snapshot MUST
 agree. Default policies remain unchanged.
+
+### Restriction-only script checks
+
+Tests MUST cover configuration omission, exact limits and limit excess, duplicate
+IDs across explicit files, unknown/null fields and invalid later documents with
+no script side effects. CLI tests MUST demonstrate all-pass preservation of
+ordinary allow, ask, deny, uncertainty and coverage, plus every attributed failure
+category, input-as-data, bounded output and repeated uncached evaluation.
+
+Diagnostic tests MUST cover stdout as the primary nonzero-exit explanation,
+empty/unusable-output fallback, ignored exit-zero output, stderr exclusion,
+4096-byte capture and 512-scalar message boundaries, Unicode cutoffs and visible
+truncation. JSON-looking stdout MUST have no decision authority. Infrastructure
+failures MUST discard partial explanations.
+
+macOS and Linux lifecycle verification MUST cover non-reading stdin, output
+floods, direct-child timeout and reaping, and output pipes held by descendants.
+Tests MUST NOT assume descendant-tree cleanup or cleanup after forced checker
+death. Completion reports MUST distinguish tested platforms from unavailable
+verification.
+
+Hook tests MUST cover the typed exit-3 shape, invocation echo, escaped legal
+messages/IDs, exact 8192-byte failure limit and excess, contaminated stdout,
+malformed responses, rejection-budget independence, disposal cancellation and
+suppression of late replies. Real checker-to-hook integration MUST preserve
+ordinary verdict proof and expose the attributed stdout explanation or fallback.
 
 ## 10.2 Golden format
 

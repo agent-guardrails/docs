@@ -72,6 +72,24 @@ test("v4 configuration generation and validation need only current inputs", t =>
   assert.equal(unsupported.version, 999);
 });
 
+test("v4 executable precheck fixtures validate configuration without starting operator programs", t => {
+  const directory = workspace(t, [`scripts/${configGenerator}`]);
+
+  success(directory, configGenerator);
+  const { fixtures } = JSON.parse(fs.readFileSync(path.join(directory, configFixtures, "manifest.json"), "utf8"));
+
+  for (const name of ["valid/precheck-direct.json", "valid/prechecks-count-and-time-boundary.json"]) {
+    const fixture = fixtures.find(f => f.path === name);
+    assert.ok(fixture, `missing fixture ${name}`);
+    assert.equal(fixture.validateOnly, true, name);
+  }
+  for (const name of ["valid/prechecks-empty.json", "invalid/prechecks-duplicate-id.json"]) {
+    const fixture = fixtures.find(f => f.path === name);
+    assert.ok(fixture, `missing fixture ${name}`);
+    assert.equal(fixture.validateOnly, undefined, name);
+  }
+});
+
 for (const mirror of [false, true]) {
   const destination = mirror ? "fixture mirror" : "canonical tree";
   for (const [condition, fixture, before, message] of [

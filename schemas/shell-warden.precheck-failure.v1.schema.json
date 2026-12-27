@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/agent-guardrails/docs/main/schemas/shell-warden.precheck-failure.v1.schema.json",
+  "title": "Shell Warden attributed precheck failure",
+  "$comment": "Exactly one UTF-8 JSON object on checker stderr, at most 8192 bytes, with exit code 3 and empty stdout. invocationId echoes the input. On normal script nonzero exit, message combines checker-owned attribution with bounded stdout, or configured fallback when stdout is unusable. Infrastructure failures discard partial output. This is not a policy verdict; text has no authorization authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "invocationId", "checkId", "reason", "message"],
+  "properties": {
+    "protocol": {"const": "shell-warden.precheck-failure.v1"},
+    "invocationId": {"type": "string", "minLength": 1, "maxLength": 256},
+    "checkId": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+    "reason": {"enum": ["spawn-failed", "timeout", "nonzero-exit", "signal-exit", "io-error", "cleanup-failed"]},
+    "message": {"type": "string", "minLength": 1, "maxLength": 512}
+  }
+}

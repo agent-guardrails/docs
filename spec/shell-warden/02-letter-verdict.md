@@ -1,6 +1,7 @@
 # 02 — Letter & Verdict (one-shot contract)
 
-Version 3.0 · 2026-11-17 · The active contract is verdict v3 under
+Version 3.1 · 2026-12-26 · Attributed exit-3 failures follow
+[14 — Restriction-only script checks](14-prechecks.md). The policy contract is verdict v3 under
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
 [12 — Contextual parameters](12-contextual-parameters.md).
 The earlier v2-only transition followed
@@ -25,10 +26,10 @@ decision binary — nothing else about it is specified.
 |---|---|
 | Spawn | direct argv (`checker.command[0]` absolute, no shell), empty environment — no inherited variables or `PATH` (I1) |
 | stdin | exactly one UTF-8 JSON **letter**, then EOF (hook closes stdin after writing) |
-| stdout | exactly one UTF-8 JSON **verdict**, then EOF; any other byte is a checker defect (hook degrades) |
-| stderr | free-form diagnostics (line-oriented); never parsed by the hook, surfaced only in hook logs |
+| stdout | on exit 0, exactly one UTF-8 JSON **verdict**, then EOF; on failure, empty |
+| stderr | on exit 3, exactly one bounded attributed precheck failure (14 §14.4); otherwise diagnostics for hook logs, never permission messages |
 | Deadline | hook kills the checker if no verdict by `budgets.checkTimeoutMs`; SIGTERM → `killGraceMs` → SIGKILL |
-| State | none — the checker is a pure function of the letter and its config: no cache, no fs writes, no network, no clock-dependent output |
+| State | no checker cache; ordinary policy evaluation is pure. Explicit trusted prechecks may inspect external state under the bounded lifecycle in 14. They are not sandboxed. |
 
 Tolerances: the hook tolerates nothing beyond the schema — unknown fields, wrong types, trailing
 bytes, multiple JSON values, or a wrong `letter.version` are checker/harness defects and degrade
@@ -62,7 +63,7 @@ bytes, multiple JSON values, or a wrong `letter.version` are checker/harness def
 | `action` | yes | permission action string (`"shell"` in v1); hook forwards only configured `actions` |
 | `commands`.index | yes | exactly its `commands[]` array position: contiguous `0..N-1`; the same position is required in the verdict |
 | `commands`.raw | yes | command text exactly as OpenCode produced it; ≤ 8 KiB each |
-| `commands`.cwd | yes | working directory for this command |
+| `commands`.cwd | yes | caller-supplied path context; the current hook supplies project location, not necessarily actual launch workdir (14 §14.1) |
 
 Limits (enforced by the hook **before spawning**; breach ⇒ local degrade, no spawn):
 `budgets.maxRequestCommands` defaults to 32; a configured value above 128 MUST warn and clamp to
@@ -111,11 +112,14 @@ already a free-form object, so it carries the v2 diagnostics of §2.3 without an
 | 0 | verdict JSON written to stdout | parse and apply |
 | 1 | startup/usage failure (bad argv, unreadable config file) | degrade (`onCheckerError`) + violation count (debug log) |
 | 2 | config invalid (per 06 strict validation) | degrade; stderr carries the exact path; every subsequent check degrades the same way until the user fixes the file |
+| 3 | attributed precheck failure, empty stdout, closed stderr object (14 §14.4) | validate and reject independently of ordinary rule budgets; malformed failure ⇒ checker-error policy |
 | other / signal | crash or external kill | degrade |
 
-A non-zero exit MUST NOT be accompanied by stdout use: on any non-zero exit the hook ignores stdout
-entirely (garbage cannot become a verdict). Timeout: kill + degrade. Written-but-unparseable stdout:
-degrade. In every row of 09 §9.4 the result is `onCheckerError ∈ {ask, deny}` — never `allow` (I3).
+A non-zero exit MUST NOT be accompanied by stdout use. For exit 3 the hook MUST
+verify stdout is empty before accepting the typed failure; all other nonzero
+exits ignore stdout. Garbage MUST NOT become a verdict. Timeout or malformed
+output uses `onCheckerError ∈ {ask, deny}`. A valid precheck failure always
+rejects and MUST NOT be downgraded by ordinary rule-budget exhaustion.
 
 ## 2.5 Config lifecycle (one-shot posture)
 

@@ -1,8 +1,8 @@
 # 03 — Hook (OpenCode V2 Plugin Domain)
 
-Version 2.2 · 2026-11-12 · Mechanism per ADR-0013 (reply automation);
-invoker/state per ADR-0016 and verdict v2 only per [ADR-0023](https://github.com/agent-guardrails/docs/blob/main/adr/0023-shell-warden-verdict-v2-only.md)
-and [docs issue 33](https://github.com/agent-guardrails/docs/issues/33)
+Version 2.3 · 2026-12-26 · Mechanism per ADR-0013 (reply automation);
+invoker/state per ADR-0016, policy verdict v3 per section 12, and attributed
+precheck failures per [14](14-prechecks.md).
 
 ## 3.1 Registrations
 
@@ -68,7 +68,8 @@ rejection error.
    (data.source: { type: "tool", messageID, id }; absent on non-tool asks → synthetic)
 3. key = hash(data.action + data.resources.join("\u0000") + cwd + agent)
 4. cached = cache.get(key); if cached              → reply(cached); return
-5. verdict = invoker.check(buildLetter(data))      → VERDICT | ERROR
+5. verdict = invoker.check(buildLetter(data))      → VERDICT | PRECHECK_FAILURE | ERROR
+   PRECHECK_FAILURE → reject with validated attributed diagnostic; do not spend rule budget
    ERROR → verdict = opts.onCheckerError           // no checker error text into prompts
 6. reply via ctx.permission.reply:
       allow → decision "once"
@@ -98,23 +99,32 @@ Per check (02 §2.1):
    environment** — I1), write the letter, close stdin.
 3. Read stdout to EOF; verdict deadline `budgets.checkTimeoutMs`; on breach
    SIGTERM → `killGraceMs` → SIGKILL ⇒ degrade (I3).
-4. Read and enforce the 64 KiB verdict cap before parsing. Parse exactly one JSON
-   value only after that cap passes. Accept only an exact v2 envelope with
-   `protocol` equal to `shell-warden.verdict.v2` and its nested `result` (02 §2.8).
-   Flat v1 output, absent, unknown, non-string, or malformed protocol and failed
-   v2 validation MUST use `onCheckerError`, never a fallback. After exact schema
-   validation, apply the semantic invariants in 02 §2.8 using the expected letter
+4. On exit zero, read and enforce the 64 KiB verdict cap before parsing. Parse
+   exactly one JSON value only after that cap passes. Accept only the exact v3
+   envelope with `protocol` equal to `shell-warden.verdict.v3` and its nested
+   `result` (02 §2.10 and 12). Any schema or protocol failure MUST use
+   `onCheckerError`. After exact schema validation, apply the active semantic
+   invariants using the expected letter
    invocation ID and positional indexes: contiguous indexes equal to the array
    position in both letter and verdict, legal classification/match/verdict tuples,
    required deny message, both recognized diagnostics shapes, and aggregate
    consistency. The selected result's `invocationId` MUST echo the letter's
    `invocation.id`. Anything else (empty, garbage, multiple values, oversize,
    foreign echo, invalid coverage, or aggregate) ⇒ degrade.
-5. Non-zero exit ⇒ ignore stdout, degrade. Exit 2 (config invalid) ⇒ log the
+5. Exit 3 MUST have empty stdout and a valid, at most 8192-byte attributed failure
+   on stderr (14 §14.4), including invocation echo. A valid failure rejects
+   independently of ordinary rule budgets. Invalid failures and all other
+   nonzero exits degrade. Exit 2 (config invalid) ⇒ log the
    stderr line; every re-check will fail the same way until the user fixes the
    file (no retry ladder needed — stateless one-shot).
 6. Concurrency cap `budgets.maxConcurrentSpawns` (default 8): newer requests
    beyond the cap degrade locally (fail-closed), never queue unbounded.
+
+On plugin disposal, the invoker MUST reject new work and cancel outstanding
+checks with the normal TERM/KILL grace. The event handler MUST suppress late
+permission replies after disposal. Timeout/cancellation settlement MUST NOT wait
+indefinitely for leaked descendant pipe writers. Checker stderr retention for
+typed failures MUST be bounded; raw script/error text MUST NOT enter prompts.
 
 There is no persistent process, no handshake, no restart ladder, no unhealthy
 window: each check is independent; a crash affects only its own invocation
@@ -122,6 +132,10 @@ plus the debug-log violation note. Logs go to the hook log, never to stdout of
 OpenCode and never into prompts.
 
 ## 3.4 Cache
+
+Cached allows do not invoke the checker or its prechecks. Fresh checks require
+`cache.enabled: false` or `cache.ttlMs: 0`; adding a check does not invalidate
+existing cache entries. No per-result cache control is introduced.
 
 Allow-only TTL LRU (`maxEntries`, default 1024), keyed
 `hash(action ‖ resources ‖ cwd ‖ agent)`; TTL = hook option `cache.ttlMs`

@@ -1,6 +1,7 @@
 # 08 — Decision Pipeline (checker) & Hook Application
 
-Version 4.4 · 2026-12-26 · Bash execution preserves independent wrapper coverage
+Version 4.5 · 2026-12-26 · Restriction-only prechecks run before policy (14).
+Bash execution preserves independent wrapper coverage
 (07 §7.2). Configuration v4 behavior follows
 [13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Contextual behavior follows
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
@@ -15,8 +16,9 @@ and https://github.com/agent-guardrails/docs/issues/51.
 ## 8.1 Checker pipeline (per letter)
 
 ```
-read letter                 → validate per 02 §2.2; violation ⇒ exit 1 (never stdout)
 load + validate config      → strict per 06 §6.1/§6.9; invalid ⇒ exit 2 (no stdout)
+read bounded letter         → validate per 02 §2.2; violation ⇒ exit 1 (never stdout)
+run configured prechecks    → 14; first failure ⇒ exit 3, attributed stderr, no stdout
 for each command:
     split (07 §7.2)         → recursive executable-part extraction; scanner-split is NEVER trusted
     select profile per part → lexical, unique by config validation (§8.2)
@@ -31,9 +33,11 @@ aggregate across commands   → most-restrictive verdict + message (§8.6)
 write verdict JSON          → exit 0
 ```
 
-All parts are evaluated regardless of earlier verdicts (complete per-part diagnostics in one
+After all prechecks pass, all parts are evaluated regardless of earlier verdicts (complete per-part diagnostics in one
 pass); rule evaluation itself never short-circuits: every matching rule is evaluated and
-emits its vote.
+emits its vote. Precheck failures are not policy votes and MUST NOT be represented
+by synthetic rule IDs, classifications, coverage or truncation. Passing prechecks
+MUST leave the ordinary pipeline result unchanged.
 
 ## 8.2 Profile selection and option parsing
 

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/agent-guardrails/docs/main/schemas/shell-warden.precheck.v1.schema.json",
+  "title": "Shell Warden restriction-only precheck request",
+  "$comment": "One UTF-8 JSON request on script stdin, capped at 66560 bytes. The process exit code is the sole script decision. stdout is optional diagnostic text on normal nonzero exit, not a JSON response; retain at most 4096 bytes. Request letter validation includes positional command indexes and serialized byte bounds.",
+  "$ref": "#/$defs/Request",
+  "$defs": {
+    "Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "cwdProvenance", "letter"],
+      "properties": {
+        "protocol": {"const": "shell-warden.precheck.v1"},
+        "cwdProvenance": {"const": "caller-supplied"},
+        "letter": {"$ref": "shell-warden.letter.v1.schema.json"}
+      }
+    }
+  }
+}

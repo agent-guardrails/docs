@@ -1,6 +1,7 @@
 # 06 — Checker Configuration: Command Profiles (v4)
 
-Version 4.2 · 2026-12-14 · Bounded symbolic selectors and exact-list semantics follow
+Version 4.3 · 2026-12-26 · Optional restriction-only `preChecks` follow
+[14 — Restriction-only script checks](14-prechecks.md). Bounded symbolic selectors and exact-list semantics follow
 [13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Contextual parameters follow
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
 [12 — Contextual parameters](12-contextual-parameters.md). This specification and
@@ -19,8 +20,10 @@ there is no built-in migration, automatic translation, or compatibility evaluato
 
 The checker owns ALL policy: recursive parsing and executable-part extraction
 (`07-command-parsing.md`), action-sensitive rule matching and verdict composition
-(`08-request-processing.md`). The config is a declarative profiles file — there are no
-external stage tools, no walk invocations, no second process tier.
+(`08-request-processing.md`). Policy matching remains declarative and checker-owned.
+Optional trusted `preChecks` run before policy evaluation (14); they can block
+checking but cannot issue policy verdicts or change evidence. No automatic walk
+invocations or external policy-decision stages are added.
 
 ## 6.1 Config file & trust
 
@@ -89,6 +92,11 @@ This operation intentionally adds coverage for newly configured executables.
 It does not narrow an existing executable's policy. The hook configuration and
 individual-file schema shape are unchanged.
 
+`preChecks` MUST be concatenated in explicit-file order. IDs MUST be unique
+across the assembled checks; duplicates, including identical declarations,
+invalidate the whole set. The assembled count and summed deadlines MUST satisfy
+14 §14.2 before any check starts. Validation-only calls MUST NOT execute checks.
+
 ## 6.2 Top-level schema
 
 ```jsonc
@@ -107,6 +115,9 @@ individual-file schema shape are unchanged.
   "profiles": []
 }
 ```
+
+The optional `preChecks` list and its closed entries are defined in 14 §14.2;
+omission is equivalent to an empty list. It does not change policy-rule semantics.
 
 The optional `limits` object has `configBytes`, `profiles`, `rules`, `evidenceItems`, and
 `diagnosticsBytes` keys only. Omitted keys use the maxima in the accepted design; configured

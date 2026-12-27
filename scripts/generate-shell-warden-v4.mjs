@@ -51,8 +51,69 @@ function vector(name, valid, mutate, schemaValid = valid) {
   mutate(value, value.profiles[0].rules[0]);
   const relative = `${valid ? "valid" : "invalid"}/${name}.json`;
   emit(relative, value);
-  fixtures.push({ path: relative, valid, ...(schemaValid !== valid ? { schemaValid } : {}) });
+  fixtures.push({
+    path: relative, valid,
+    ...(schemaValid !== valid ? { schemaValid } : {}),
+    ...(valid && value.preChecks?.length ? { validateOnly: true } : {}),
+  });
 }
+
+const preCheck = {
+  id: "search-scope", command: ["/trusted/check"], timeoutMs: 500,
+  message: "Required scope check did not pass.",
+};
+vector("prechecks-empty", true, c => { c.preChecks = []; });
+vector("prechecks-count-and-time-boundary", true, c => {
+  c.preChecks = Array.from({ length: 8 }, (_, i) => ({ ...preCheck, id: `check-${i}`, timeoutMs: 250 }));
+});
+for (const [name, valid, mutate, schemaValid = valid] of [
+  ["direct", true, () => {}],
+  ["argv-boundary", true, p => { p.command = ["/trusted/check", ...Array(31).fill("")]; }],
+  ["argv-over-bound", false, p => { p.command = ["/trusted/check", ...Array(32).fill("")]; }],
+  ["empty-command", false, p => { p.command = []; }],
+  ["relative-executable", false, p => { p.command = ["check"]; }],
+  ["nul-argument", false, p => { p.command.push("\u0000"); }],
+  ["nul-executable", false, p => { p.command = ["/trusted/\u0000check"]; }],
+  ["id-boundary", true, p => { p.id = "a".repeat(64); }],
+  ["id-over-bound", false, p => { p.id = "a".repeat(65); }],
+  ["id-leading-punctuation", false, p => { p.id = "-check"; }],
+  ["message-boundary", true, p => { p.message = "界".repeat(512); }],
+  ["message-over-bound", false, p => { p.message = "界".repeat(513); }],
+  ["empty-message", false, p => { p.message = ""; }],
+  ["deadline-minimum", true, p => { p.timeoutMs = 100; }],
+  ["deadline-maximum", true, p => { p.timeoutMs = 1000; }],
+  ["deadline-below-minimum", false, p => { p.timeoutMs = 99; }],
+  ["deadline-over-maximum", false, p => { p.timeoutMs = 1001; }],
+  ["fractional-deadline", false, p => { p.timeoutMs = 500.5; }],
+  ["missing-deadline", false, p => { delete p.timeoutMs; }],
+  ["unknown-allow-authority", false, p => { p.onError = "allow"; }],
+]) {
+  vector(`precheck-${name}`, valid, c => {
+    const entry = structuredClone(preCheck);
+    mutate(entry);
+    c.preChecks = [entry];
+  }, schemaValid);
+}
+vector("prechecks-null", false, c => { c.preChecks = null; });
+vector("precheck-defaults-array", false, c => {
+  c.defaults = ["ask", "Fallback.", "none"];
+  c.preChecks = [preCheck];
+});
+vector("precheck-missing-profile-options", false, c => {
+  delete c.profiles[0].options;
+  c.preChecks = [preCheck];
+});
+vector("precheck-profile-id-whitespace", false, c => {
+  c.profiles[0].id = "with space";
+  c.preChecks = [preCheck];
+});
+vector("prechecks-count-over-bound", false, c => {
+  c.preChecks = Array.from({ length: 9 }, (_, i) => ({ ...preCheck, id: `check-${i}`, timeoutMs: 100 }));
+});
+vector("prechecks-duplicate-id", false, c => { c.preChecks = [preCheck, preCheck]; }, true);
+vector("prechecks-total-deadline-over-bound", false, c => {
+  c.preChecks = Array.from({ length: 3 }, (_, i) => ({ ...preCheck, id: `check-${i}`, timeoutMs: 667 }));
+}, true);
 
 vector("argument-home", true, () => {});
 vector("empty-contexts", true, (_c, r) => { r.expansions = { arguments: [], optionValues: [], redirectTargets: [], assignmentValues: [] }; });
