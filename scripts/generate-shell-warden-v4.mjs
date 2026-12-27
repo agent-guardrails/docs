@@ -54,66 +54,81 @@ function vector(name, valid, mutate, schemaValid = valid) {
   fixtures.push({
     path: relative, valid,
     ...(schemaValid !== valid ? { schemaValid } : {}),
-    ...(valid && value.preChecks?.length ? { validateOnly: true } : {}),
+    ...(valid && value.profiles.some(p => p.rules.some(r => r.check)) ? { validateOnly: true } : {}),
   });
 }
 
-const preCheck = {
-  id: "search-scope", command: ["/trusted/check"], timeoutMs: 500,
-  message: "Required scope check did not pass.",
-};
-vector("prechecks-empty", true, c => { c.preChecks = []; });
-vector("prechecks-count-and-time-boundary", true, c => {
-  c.preChecks = Array.from({ length: 8 }, (_, i) => ({ ...preCheck, id: `check-${i}`, timeoutMs: 250 }));
-});
-for (const [name, valid, mutate, schemaValid = valid] of [
-  ["direct", true, () => {}],
-  ["argv-boundary", true, p => { p.command = ["/trusted/check", ...Array(31).fill("")]; }],
-  ["argv-over-bound", false, p => { p.command = ["/trusted/check", ...Array(32).fill("")]; }],
+const ruleCheck = { command: ["/trusted/check"], timeoutMs: 500 };
+
+for (const [name, valid, mutate] of [
+  ["direct", true, p => { p.command = ["/trusted/check", "literal argument", "$HOME"]; }],
+  ["argv-minimum", true, () => {}],
+  ["argv-maximum", true, p => { p.command = ["/trusted/check", ...Array(31).fill("")]; }],
+  ["argv-over-maximum", false, p => { p.command = ["/trusted/check", ...Array(32).fill("")]; }],
   ["empty-command", false, p => { p.command = []; }],
+  ["missing-command", false, p => { delete p.command; }],
   ["relative-executable", false, p => { p.command = ["check"]; }],
+  ["non-string-argument", false, p => { p.command.push(1); }],
   ["nul-argument", false, p => { p.command.push("\u0000"); }],
   ["nul-executable", false, p => { p.command = ["/trusted/\u0000check"]; }],
-  ["id-boundary", true, p => { p.id = "a".repeat(64); }],
-  ["id-over-bound", false, p => { p.id = "a".repeat(65); }],
-  ["id-leading-punctuation", false, p => { p.id = "-check"; }],
-  ["message-boundary", true, p => { p.message = "界".repeat(512); }],
-  ["message-over-bound", false, p => { p.message = "界".repeat(513); }],
-  ["empty-message", false, p => { p.message = ""; }],
-  ["deadline-minimum", true, p => { p.timeoutMs = 100; }],
-  ["deadline-maximum", true, p => { p.timeoutMs = 1000; }],
-  ["deadline-below-minimum", false, p => { p.timeoutMs = 99; }],
-  ["deadline-over-maximum", false, p => { p.timeoutMs = 1001; }],
-  ["fractional-deadline", false, p => { p.timeoutMs = 500.5; }],
-  ["missing-deadline", false, p => { delete p.timeoutMs; }],
-  ["unknown-allow-authority", false, p => { p.onError = "allow"; }],
+  ["timeout-minimum", true, p => { p.timeoutMs = 100; }],
+  ["timeout-maximum", true, p => { p.timeoutMs = 1000; }],
+  ["timeout-below-minimum", false, p => { p.timeoutMs = 99; }],
+  ["timeout-over-maximum", false, p => { p.timeoutMs = 1001; }],
+  ["fractional-timeout", false, p => { p.timeoutMs = 500.5; }],
+  ["missing-timeout", false, p => { delete p.timeoutMs; }],
+  ["unknown-id", false, p => { p.id = "scope"; }],
+  ["unknown-message", false, p => { p.message = "Use an explicit scope."; }],
 ]) {
-  vector(`precheck-${name}`, valid, c => {
-    const entry = structuredClone(preCheck);
-    mutate(entry);
-    c.preChecks = [entry];
-  }, schemaValid);
+  vector(`check-${name}`, valid, (_c, r) => {
+    r.check = structuredClone(ruleCheck);
+    mutate(r.check);
+  });
 }
-vector("prechecks-null", false, c => { c.preChecks = null; });
-vector("precheck-defaults-array", false, c => {
-  c.defaults = ["ask", "Fallback.", "none"];
-  c.preChecks = [preCheck];
+vector("check-null", false, (_c, r) => { r.check = null; });
+vector("check-array", false, (_c, r) => { r.check = [ruleCheck]; });
+vector("check-rule-id-whitespace", false, (_c, r) => { r.id = "with space"; r.check = ruleCheck; });
+for (const [name, id, valid] of [
+  ["next-line", "left\u0085right", false],
+  ["maximum-scalars", "🧭".repeat(128), true],
+  ["over-maximum-scalars", "🧭".repeat(129), false],
+]) {
+  vector(`check-rule-id-${name}`, valid, (_c, r) => {
+    r.id = id;
+    r.check = ruleCheck;
+  });
+}
+for (const action of ["ask", "deny"]) {
+  vector(`check-on-${action}`, false, c => {
+    c.profiles[0].rules = [{ id: "ordinary", action, match: { arguments: { exact: ["scope"] } }, check: ruleCheck }];
+  });
+  vector(`${action}-rule-id-next-line`, false, c => {
+    c.profiles[0].rules = [{ id: "left\u0085right", action, match: { arguments: { exact: ["scope"] } } }];
+  });
+}
+vector("check-on-hint", false, c => {
+  c.profiles[0].fallbackHints = [{ id: "scope", message: "Use an explicit scope.", check: ruleCheck }];
 });
-vector("precheck-missing-profile-options", false, c => {
-  delete c.profiles[0].options;
-  c.preChecks = [preCheck];
+for (const [name, message, valid] of [
+  ["with-rule-message", "Use an explicit scope.", true],
+  ["rule-message-empty", "", false],
+  ["rule-message-maximum-scalars", "界".repeat(512), true],
+  ["rule-message-over-maximum-scalars", "界".repeat(513), false],
+]) {
+  vector(`check-${name}`, valid, (_c, r) => {
+    r.check = ruleCheck;
+    r.message = message;
+  });
+}
+vector("checks-in-multiple-profiles", true, (c, r) => {
+  const secondProfile = structuredClone(c.profiles[0]);
+  secondProfile.id = "cat";
+  secondProfile.executables = ["cat"];
+  secondProfile.rules[0].check = { ...ruleCheck, timeoutMs: 1000 };
+  secondProfile.rules.push({ ...structuredClone(secondProfile.rules[0]), id: "second" });
+  c.profiles[0].rules.push({ ...structuredClone(r), id: "later", check: ruleCheck });
+  c.profiles.push(secondProfile);
 });
-vector("precheck-profile-id-whitespace", false, c => {
-  c.profiles[0].id = "with space";
-  c.preChecks = [preCheck];
-});
-vector("prechecks-count-over-bound", false, c => {
-  c.preChecks = Array.from({ length: 9 }, (_, i) => ({ ...preCheck, id: `check-${i}`, timeoutMs: 100 }));
-});
-vector("prechecks-duplicate-id", false, c => { c.preChecks = [preCheck, preCheck]; }, true);
-vector("prechecks-total-deadline-over-bound", false, c => {
-  c.preChecks = Array.from({ length: 3 }, (_, i) => ({ ...preCheck, id: `check-${i}`, timeoutMs: 667 }));
-}, true);
 
 vector("argument-home", true, () => {});
 vector("empty-contexts", true, (_c, r) => { r.expansions = { arguments: [], optionValues: [], redirectTargets: [], assignmentValues: [] }; });

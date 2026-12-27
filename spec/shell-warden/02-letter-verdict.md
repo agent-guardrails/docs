@@ -1,7 +1,6 @@
 # 02 — Letter & Verdict (one-shot contract)
 
-Version 3.1 · 2026-12-26 · Attributed exit-3 failures follow
-[14 — Restriction-only script checks](14-prechecks.md). The policy contract is verdict v3 under
+Version 3.1 · 2026-12-27 · The policy contract is verdict v3 under
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
 [12 — Contextual parameters](12-contextual-parameters.md).
 The earlier v2-only transition followed
@@ -27,9 +26,9 @@ decision binary — nothing else about it is specified.
 | Spawn | direct argv (`checker.command[0]` absolute, no shell), empty environment — no inherited variables or `PATH` (I1) |
 | stdin | exactly one UTF-8 JSON **letter**, then EOF (hook closes stdin after writing) |
 | stdout | on exit 0, exactly one UTF-8 JSON **verdict**, then EOF; on failure, empty |
-| stderr | on exit 3, exactly one bounded attributed precheck failure (14 §14.4); otherwise diagnostics for hook logs, never permission messages |
+| stderr | diagnostics for hook logs, never permission messages |
 | Deadline | hook kills the checker if no verdict by `budgets.checkTimeoutMs`; SIGTERM → `killGraceMs` → SIGKILL |
-| State | no checker cache; ordinary policy evaluation is pure. Explicit trusted prechecks may inspect external state under the bounded lifecycle in 14. They are not sandboxed. |
+| State | no checker cache. Trusted allow-rule checks may inspect external state under the bounded lifecycle in [14](14-prechecks.md). They are not sandboxed. |
 
 Tolerances: the hook tolerates nothing beyond the schema — unknown fields, wrong types, trailing
 bytes, multiple JSON values, or a wrong `letter.version` are checker/harness defects and degrade
@@ -112,14 +111,12 @@ already a free-form object, so it carries the v2 diagnostics of §2.3 without an
 | 0 | verdict JSON written to stdout | parse and apply |
 | 1 | startup/usage failure (bad argv, unreadable config file) | degrade (`onCheckerError`) + violation count (debug log) |
 | 2 | config invalid (per 06 strict validation) | degrade; stderr carries the exact path; every subsequent check degrades the same way until the user fixes the file |
-| 3 | attributed precheck failure, empty stdout, closed stderr object (14 §14.4) | validate and reject independently of ordinary rule budgets; malformed failure ⇒ checker-error policy |
 | other / signal | crash or external kill | degrade |
 
-A non-zero exit MUST NOT be accompanied by stdout use. For exit 3 the hook MUST
-verify stdout is empty before accepting the typed failure; all other nonzero
-exits ignore stdout. Garbage MUST NOT become a verdict. Timeout or malformed
-output uses `onCheckerError ∈ {ask, deny}`. A valid precheck failure always
-rejects and MUST NOT be downgraded by ordinary rule-budget exhaustion.
+The hook MUST NOT use stdout from a nonzero exit. Garbage MUST NOT become a
+verdict. Timeout or malformed output uses `onCheckerError ∈ {ask, deny}`.
+A failed allow-rule check that yields a deny is an ordinary verdict on exit
+zero, not a checker anomaly (14 §14.4).
 
 ## 2.5 Config lifecycle (one-shot posture)
 
@@ -285,5 +282,7 @@ The normative classification tuples, full/truncated diagnostics, uncertainty
 floor, version replacement, and consumer checks are specified in
 [12 — Contextual parameters](12-contextual-parameters.md). Unchanged invocation,
 letter, exit-code, deadline, and hard byte/depth caps in §§2.1–2.6 remain in force.
-The hook MUST validate v3 schema and semantics before application and MUST NOT
+Rule-check votes use the ordinary `ruleId`, `message` and diagnostics under
+[08 §8.7](08-request-processing.md#87-diagnostics-facts-bounded-only-after-the-decision)
+and [14](14-prechecks.md). The hook MUST validate v3 schema and semantics before application and MUST NOT
 synthesize allow, translate a retired envelope, or fall back after a failure.

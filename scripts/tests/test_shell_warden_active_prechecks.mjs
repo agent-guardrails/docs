@@ -5,59 +5,29 @@ import { test } from "node:test";
 
 const require = createRequire(import.meta.url);
 const Ajv2020 = require("ajv/dist/2020");
-const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}`, import.meta.url), "utf8"));
-const ajv = new Ajv2020({ allErrors: true, strict: false });
-ajv.addMetaSchema(require("ajv/dist/refs/json-schema-draft-07.json"));
-ajv.addSchema(schema("shell-warden.letter.v1.schema.json"));
-const protocol = schema("shell-warden.precheck.v1.schema.json");
-ajv.addSchema(protocol);
-const request = ajv.getSchema(protocol.$id);
-const failure = ajv.compile(schema("shell-warden.precheck-failure.v1.schema.json"));
+const schema = JSON.parse(fs.readFileSync(new URL("../../schemas/shell-warden.precheck.v1.schema.json", import.meta.url), "utf8"));
+const request = new Ajv2020({ allErrors: true }).compile(schema);
 
-test("precheck request preserves caller-supplied context without claiming execution cwd", () => {
-  const input = {
-    protocol: "shell-warden.precheck.v1", cwdProvenance: "caller-supplied",
-    letter: {
-      version: 1, invocation: { id: "m:c", sessionID: "s", projectDir: "/project" },
-      action: "shell", commands: [{ index: 0, raw: "cd src && rg needle .", cwd: "/project" }],
-    },
-  };
+test("script input accepts caller-supplied cwd and whole command text", () => {
+  const input = { cwd: "/project", command: "cd src && rg needle ." };
 
-  assert.equal(request(input), true, JSON.stringify(request.errors));
-  assert.equal(request({ ...input, cwdProvenance: "verified-launch" }), false);
-  assert.ok(request.errors.some(e => e.instancePath === "/cwdProvenance" && e.keyword === "const"));
+  const accepted = request(input);
+
+  assert.equal(accepted, true, JSON.stringify(request.errors));
 });
 
-const denied = {
-  protocol: "shell-warden.precheck-failure.v1", invocationId: "m:c",
-  checkId: "scope", reason: "nonzero-exit", message: "Check scope failed (exit 1):\nUse an explicit bounded target.",
-};
-
-for (const reason of ["spawn-failed", "timeout", "nonzero-exit", "signal-exit", "io-error", "cleanup-failed"]) {
-  test(`attributed failure accepts the ${reason} cause without a script decision field`, () => {
-    assert.equal(failure({ ...denied, reason }), true, JSON.stringify(failure.errors));
-    assert.equal(failure({ ...denied, reason, decision: "allow" }), false);
-    assert.ok(failure.errors.some(e => e.keyword === "additionalProperties"), JSON.stringify(failure.errors));
-  });
-}
-
-test("attributed failure accepts legal Unicode field boundaries without rule evidence", () => {
-  const value = { ...denied, invocationId: "界".repeat(256), checkId: "a".repeat(64), message: "界".repeat(512) };
-
-  assert.equal(failure(value), true, JSON.stringify(failure.errors));
-  assert.equal(failure({ ...value, ruleId: "invented" }), false);
-  assert.ok(failure.errors.some(e => e.keyword === "additionalProperties"), JSON.stringify(failure.errors));
-});
-
-for (const [name, field, value, keyword] of [
-  ["unknown reason", "reason", "allow", "enum"],
-  ["empty message", "message", "", "minLength"],
-  ["overlong Unicode message", "message", "界".repeat(513), "maxLength"],
-  ["overlong invocation", "invocationId", "a".repeat(257), "maxLength"],
-  ["invalid check identifier", "checkId", "../check", "pattern"],
+for (const [name, input, keyword, instancePath, params] of [
+  ["missing cwd", { command: "pwd" }, "required", "", { missingProperty: "cwd" }],
+  ["missing command", { cwd: "/project" }, "required", "", { missingProperty: "command" }],
+  ["non-string cwd", { cwd: null, command: "pwd" }, "type", "/cwd", { type: "string" }],
+  ["non-string command", { cwd: "/project", command: ["pwd"] }, "type", "/command", { type: "string" }],
+  ["extra invocation", { cwd: "/project", command: "pwd", invocation: {} }, "additionalProperties", "", { additionalProperty: "invocation" }],
+  ["extra provenance", { cwd: "/project", command: "pwd", cwdProvenance: "verified" }, "additionalProperties", "", { additionalProperty: "cwdProvenance" }],
 ]) {
-  test(`attributed failure rejects ${name}`, () => {
-    assert.equal(failure({ ...denied, [field]: value }), false);
-    assert.ok(failure.errors.some(e => e.instancePath === `/${field}` && e.keyword === keyword), JSON.stringify(failure.errors));
+  test(`script input rejects ${name}`, () => {
+    const accepted = request(input);
+
+    assert.equal(accepted, false, JSON.stringify(input));
+    assert.deepEqual(request.errors.map(e => [e.keyword, e.instancePath, e.params]), [[keyword, instancePath, params]]);
   });
 }

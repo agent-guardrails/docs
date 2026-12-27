@@ -1,8 +1,7 @@
 # 03 — Hook (OpenCode V2 Plugin Domain)
 
-Version 2.3 · 2026-12-26 · Mechanism per ADR-0013 (reply automation);
-invoker/state per ADR-0016, policy verdict v3 per section 12, and attributed
-precheck failures per [14](14-prechecks.md).
+Version 2.3 · 2026-12-27 · Mechanism per ADR-0013 (reply automation);
+invoker/state per ADR-0016, policy verdict v3 per section 12.
 
 ## 3.1 Registrations
 
@@ -68,8 +67,7 @@ rejection error.
    (data.source: { type: "tool", messageID, id }; absent on non-tool asks → synthetic)
 3. key = hash(data.action + data.resources.join("\u0000") + cwd + agent)
 4. cached = cache.get(key); if cached              → reply(cached); return
-5. verdict = invoker.check(buildLetter(data))      → VERDICT | PRECHECK_FAILURE | ERROR
-   PRECHECK_FAILURE → reject with validated attributed diagnostic; do not spend rule budget
+5. verdict = invoker.check(buildLetter(data))      → VERDICT | ERROR
    ERROR → verdict = opts.onCheckerError           // no checker error text into prompts
 6. reply via ctx.permission.reply:
       allow → decision "once"
@@ -111,20 +109,11 @@ Per check (02 §2.1):
    consistency. The selected result's `invocationId` MUST echo the letter's
    `invocation.id`. Anything else (empty, garbage, multiple values, oversize,
    foreign echo, invalid coverage, or aggregate) ⇒ degrade.
-5. Exit 3 MUST have empty stdout and a valid, at most 8192-byte attributed failure
-   on stderr (14 §14.4), including invocation echo. A valid failure rejects
-   independently of ordinary rule budgets. Invalid failures and all other
-   nonzero exits degrade. Exit 2 (config invalid) ⇒ log the
+5. On nonzero checker exit, ignore stdout and degrade. Exit 2 (config invalid) ⇒ log the
    stderr line; every re-check will fail the same way until the user fixes the
    file (no retry ladder needed — stateless one-shot).
 6. Concurrency cap `budgets.maxConcurrentSpawns` (default 8): newer requests
    beyond the cap degrade locally (fail-closed), never queue unbounded.
-
-On plugin disposal, the invoker MUST reject new work and cancel outstanding
-checks with the normal TERM/KILL grace. The event handler MUST suppress late
-permission replies after disposal. Timeout/cancellation settlement MUST NOT wait
-indefinitely for leaked descendant pipe writers. Checker stderr retention for
-typed failures MUST be bounded; raw script/error text MUST NOT enter prompts.
 
 There is no persistent process, no handshake, no restart ladder, no unhealthy
 window: each check is independent; a crash affects only its own invocation
@@ -133,7 +122,8 @@ OpenCode and never into prompts.
 
 ## 3.4 Cache
 
-Cached allows do not invoke the checker or its prechecks. Fresh checks require
+Cached allows do not invoke the checker or its [allow-rule checks](14-prechecks.md).
+Fresh checks on eligible requests require
 `cache.enabled: false` or `cache.ttlMs: 0`; adding a check does not invalidate
 existing cache entries. No per-result cache control is introduced.
 

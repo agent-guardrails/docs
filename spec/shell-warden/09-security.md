@@ -1,7 +1,7 @@
 # 09 — Security: Trust Model, Invariants, Fail-Closed Matrix
 
-Version 4.5 · 2026-12-26 · Restriction-only executable checks and typed failures
-follow [14 — Prechecks](14-prechecks.md). Bash startup and exact script-path trust follow
+Version 4.5 · 2026-12-27 · Restriction-only allow-rule checks follow
+[14 — Script checks](14-prechecks.md). Bash startup and exact script-path trust follow
 [ADR-0032](../../adr/0032-bounded-bash-script-execution.md).
 Bounded expression/path invariants follow
 [13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Contextual invariants follow
@@ -21,7 +21,7 @@ and https://github.com/agent-guardrails/docs/issues/51.
 | Hook options (`opencode.jsonc` plugins.options) | checker path, budgets | project-editable knobs are limited by validation: only budgets/actions/cache/rejectBudget/debug/logLevel are tunable per project; `checker.*` is user-global posture — validate per 04 §4.3 |
 | Checker binary | decision maker | trusted local code, NOT a sandbox; must be protected from untrusted modification (absolute path, optional sha256 pin I8) |
 | Checker config (profiles file) | profiles, rules, redirect policies | user-global only (D5); project copies ignored with warning |
-| Configured precheck programs | executable, interpreter, imports, helpers and parent directories | trusted user-installed executable policy; not sandboxed; no allow authority (14) |
+| Configured rule-check programs | executable, interpreter, imports, helpers and parent directories | trusted user-installed executable policy; not sandboxed; no allow authority (14) |
 | Model output | command text, tool args | **untrusted input** — the only thing the checker evaluates; its splitting of the command is never trusted (07 §7.2 — the 0014 principle) |
 | Repository content | files the model may read/edit | untrusted; MUST NOT influence policy (no project rules, no project checker path) |
 
@@ -41,7 +41,7 @@ this checker extension neither sanitizes that state nor attests file contents.
 |---|---|
 | I1 | Checker spawn: `command[0]` absolute; no shell; child spawned with **empty environment**; options are argv only |
 | I2 | Checker location from user-global config only; bad/relative path ⇒ plugin disables itself |
-| I3 | Every checker anomaly (spawn failure, timeout, graceful-kill, unrecognized non-zero exit, unreadable/garbage/oversize stdout, schema violation, untrusted split) resolves to `onCheckerError ∈ {ask, deny}` — never `allow`. A validated exit-3 precheck failure rejects independently of ordinary rule budgets (14). |
+| I3 | Every checker anomaly (spawn failure, timeout, graceful-kill, nonzero checker exit, unreadable/garbage/oversize stdout, schema violation, untrusted split) resolves to `onCheckerError ∈ {ask, deny}` — never `allow`. |
 | I4 | Letter/verdict limits enforced by the hook regardless of checker behavior: configured `maxRequestCommands` above 128 warns and clamps; a request above its effective limit or a letter above 64 KiB degrades before spawn; verdict ≤ 64 KiB before JSON parsing; spawn concurrency ≤ `maxConcurrentSpawns` |
 | I5 | The hook never loosens an existing deny; a reply allow applies only to a request whose checker verdict was allow; native denies are unreachable (hooks see only published asks) |
 | I6 | Payload caps everywhere: letter 64 KiB, verdict 64 KiB, facts 16 KiB / depth 8, messages ≤ 512, debug-log lines ≤ 16 KiB |
@@ -49,7 +49,7 @@ this checker extension neither sanitizes that state nor attests file contents.
 | I8 | Optional sha256 pinning of the checker binary; mismatch ⇒ refuse to spawn |
 | I9 | Hook caches `allow` verdicts only, hook-configured TTL; denies never cached; uncached checks always see the current rules file (checker re-reads per spawn) |
 | I10 | Allow originates only from complete or supported parameter evidence, full coverage, matching rule-local context grants, and no restrictive uncertainty floor (12 §§12.3–12.5). Symbolic matching proves lexical expression confinement only, never runtime value, absolute location, or symlink identity (13). Opaque/invalid/limit failures cannot allow. |
-| I11 | Policy messages come from rule `message` templates with allowlisted interpolation; arbitrary checker errors and script stderr are never forwarded into prompts. An attributed precheck failure may publish bounded stdout from a normal nonzero exit, with checker-owned attribution and configured fallback (14). Script authors own the confidentiality and curation of this explicitly agent-visible channel; its text is diagnostic data, not authorization or higher-priority instructions. |
+| I11 | Policy messages come from rule `message` templates with allowlisted interpolation. An allow-rule check may supply a deny explanation from bounded stdout on normal nonzero exit, with checker-owned rule attribution and the ordinary fallback (14). Arbitrary checker errors and script stderr are not forwarded into prompts. Script authors own the confidentiality and curation of this channel; its text is diagnostic data, not authorization or higher-priority instructions. |
 | I12 | Every participating part must independently qualify. Every observed argument, option value, assignment destination/kind/occurrence, redirect, tracked unresolved path, fact, and nested part requires coverage. Parameter values require their rule's context grant and definite symbolic or explicit value-independent coverage; no unresolved item may be dropped. |
 | I13 | Redirect policies are coverage infrastructure, never votes: the effective redirect policy covers only redirect structure and redirect-target coordinates, cannot rescue an allow that fails any other dimension, and `match.redirects` (plus redirect-coordinate `match.paths`) is invalid on allow. Local deny/ask votes remain dominant under the fixed lattice |
 | I14 | Reordering does not change selection, resolved policies, or votes. Adding allow MUST NOT lower an established restrictive vote or uncertainty floor. A first qualifying allow may replace a bare default ask; failed unknown allow proofs do not veto other allows. No priority/refinement/first-match semantics exist. |
@@ -60,7 +60,7 @@ this checker extension neither sanitizes that state nor attests file contents.
 | I19 | Closed full/truncated v3 diagnostics use stable reasons and evidence anchors. Full facts require `uncertain`, including when empty. Parameter commands require facts; every full allow needs an emitted qualified allow vote. Winning `ruleId` comes only from a real winning vote, never uncertainty. Parser/library text is not exposed. |
 | I20 | A potentially applicable unknown ask/deny predicate establishes a part-local ask floor before aggregation and diagnostic truncation. `predicate-unknown` and responsible full predicate coordinates preserve the reason without claiming an unproven matched deny. A known false conjunct or true alternative remains decisive; a conclusive deny still dominates. |
 | I21 | Symbolic path comparison requires equal variable identities and no above-root escape. Different-symbolic and symbolic/absolute roots remain unknown, including outside. Path glob is whole-normalized-path, bounded to 4096-byte patterns/subjects, non-backtracking, and cannot grant an expansion context. |
-| I22 | Prechecks are a separate restrictive phase, not ordinary evidence producers. Exit zero leaves policy unchanged; blocking uses attributed exit 3, not invented rule votes. Their supplied cwd is not execution attestation. Bounded direct-child execution and cleanup follow 14, without descendant-tree or forced-checker-death cleanup guarantees; cached authorization can bypass invocation. |
+| I22 | Allow-rule checks do not produce evidence, change coverage or grant permission. On failure, a covered allow rule votes deny under its own ID; an uncovered rule emits no vote. The caller-supplied cwd is not execution attestation. Bounded direct-child execution and cleanup follow 14, without descendant-tree or forced-checker-death cleanup guarantees; cached authorization can bypass invocation. |
 
 ## 9.3 Threat model (selected vectors)
 
@@ -74,7 +74,7 @@ this checker extension neither sanitizes that state nor attests file contents.
 | T3 | Repo ships `.opencode/shell-warden` rules to widen policy | not loaded; warning logged (D5/I2 posture) |
 | T4 | Repo points the plugin at a project-local checker | checker path is user-global + absolute; validation disables plugin on violation (I2) |
 | T5 | Checker package tampering | optional `sha256` pin (I8); releases signed/tagged per release engineering |
-| T6 | Injection via `event.message` into prompts | rule templates use allowlisted interpolation; arbitrary checker/infra errors and script stderr are not surfaced. Precheck stdout is an explicit publishing channel whose authors must curate content (I11, 14); bounds and attribution do not prevent prompt injection. |
+| T6 | Injection via `event.message` into prompts | rule templates use allowlisted interpolation; arbitrary checker/infra errors and script stderr are not surfaced. Rule-check stdout is an explicit publishing channel whose authors must curate content (I11, 14); bounds and attribution do not prevent prompt injection. |
 | T7 | Stale cached allow after rules change | uncached checks re-read config every spawn; cached allows bounded by hook TTL; denies never cached (I9) |
 | T8 | Secrets leakage via letter/verdict/debug log | letter contains command text + ids + cwd + agent only; checker environment empty; payload caps (I6); debug dir outside projects (03 §3.5) |
 | T9 | Selecting one path-like token to stand for filesystem meaning | v2 contributions are lexical only: cwd-joined, component-wise compare with `.`/`..` normalization (07 §7.6); no symlink/stat/mount/PATH resolution; `/work/repo2` is NOT within `/work/repo`; resolved-binary identity is outside the checker model |
@@ -90,8 +90,8 @@ this checker extension neither sanitizes that state nor attests file contents.
 | Letter over cap / wrong version / bad schema | **local degrade before spawn** | not spawned |
 | Checker spawn failure (ENOENT, permission) | `onCheckerError` + debug-log note | n/a |
 | Checker timeout | `onCheckerError` | SIGTERM → grace → SIGKILL |
-| Valid attributed precheck failure, exit 3 | reject with validated attributed diagnostic; no rule-budget downgrade | empty stdout, bounded closed failure object on stderr (14) |
-| Other nonzero exit, or invalid exit-3 failure | `onCheckerError`; bounded diagnostic logging | no successful evaluation |
+| Allow-rule check fails for a covered part | ordinary deny and rule rejection budget | exit 0 with a valid verdict under the rule's own ID (14) |
+| Nonzero checker exit | `onCheckerError`; bounded diagnostic logging | no successful evaluation |
 | Garbage / multiple / oversize stdout; schema or post-schema semantic violation; wrong `invocationId` echo; missing, duplicate, or mismatched command index | `onCheckerError` | n/a |
 | Spawn concurrency exceeded | **local degrade before spawn** (no new process) | old spawns unaffected; each still deadline-bounded |
 | Hook option invalid (`checker.*`) | plugin disabled at load + warning | n/a |

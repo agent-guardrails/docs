@@ -1,6 +1,6 @@
 # 10 — Testing Strategy
 
-Version 4.5 · 2026-12-26 · Precheck verification follows 14 and the requirements
+Version 4.5 · 2026-12-27 · Allow-rule check verification follows 14 and the requirements
 below. Configuration v4 verification uses self-contained
 draft-2020-12 schema fixtures, structural grammar checks, golden checker coverage,
 profile-driven scenario/property tests, and the supported hook contract.
@@ -55,11 +55,20 @@ agree. Default policies remain unchanged.
 
 ### Restriction-only script checks
 
-Tests MUST cover configuration omission, exact limits and limit excess, duplicate
-IDs across explicit files, unknown/null fields and invalid later documents with
-no script side effects. CLI tests MUST demonstrate all-pass preservation of
-ordinary allow, ask, deny, uncertainty and coverage, plus every attributed failure
-category, input-as-data, bounded output and repeated uncached evaluation.
+Configuration tests MUST cover omission, allow-only placement, exact limits and
+limit excess, invalid fields or null, valid checks across assembled profiles,
+and invalid later documents with no script side effects. Test rule ID and
+message length limits with multibyte scalar values, reject explicit empty
+messages, and reject U+0085 in rule IDs for each action. Rule IDs reused in
+separate profiles MUST retain independent check results.
+
+CLI tests MUST cover the exact two-field input, canonical order before static
+comparison, reuse across parts, reevaluation for later commands, execution of
+checks whose rules later prove uncovered, and skipping checks on overflow.
+Check success MUST preserve ordinary coverage and uncertainty. A failed check
+MUST vote deny with the existing rule ID only for a covered rule, win over
+other allows and leave that attempt unqualified without adding coverage
+reasons. Failed coverage MUST still emit no vote.
 
 Diagnostic tests MUST cover stdout as the primary nonzero-exit explanation,
 empty/unusable-output fallback, ignored exit-zero output, stderr exclusion,
@@ -68,16 +77,15 @@ truncation. JSON-looking stdout MUST have no decision authority. Infrastructure
 failures MUST discard partial explanations.
 
 macOS and Linux lifecycle verification MUST cover non-reading stdin, output
-floods, direct-child timeout and reaping, and output pipes held by descendants.
+floods, direct-child timeout and reaping, shared budget exhaustion without a
+spawn, and output pipes held by descendants.
 Tests MUST NOT assume descendant-tree cleanup or cleanup after forced checker
 death. Completion reports MUST distinguish tested platforms from unavailable
 verification.
 
-Hook tests MUST cover the typed exit-3 shape, invocation echo, escaped legal
-messages/IDs, exact 8192-byte failure limit and excess, contaminated stdout,
-malformed responses, rejection-budget independence, disposal cancellation and
-suppression of late replies. Real checker-to-hook integration MUST preserve
-ordinary verdict proof and expose the attributed stdout explanation or fallback.
+Real checker-to-hook integration MUST consume an ordinary exit-zero verdict,
+expose the script explanation or rule fallback through the deny message, and
+apply the ordinary rejection budget to the rule ID.
 
 ## 10.2 Golden format
 

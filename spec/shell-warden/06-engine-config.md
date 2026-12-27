@@ -1,6 +1,6 @@
 # 06 — Checker Configuration: Command Profiles (v4)
 
-Version 4.3 · 2026-12-26 · Optional restriction-only `preChecks` follow
+Version 4.3 · 2026-12-27 · Optional allow-rule `check` follows
 [14 — Restriction-only script checks](14-prechecks.md). Bounded symbolic selectors and exact-list semantics follow
 [13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Contextual parameters follow
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
@@ -21,9 +21,9 @@ there is no built-in migration, automatic translation, or compatibility evaluato
 The checker owns ALL policy: recursive parsing and executable-part extraction
 (`07-command-parsing.md`), action-sensitive rule matching and verdict composition
 (`08-request-processing.md`). Policy matching remains declarative and checker-owned.
-Optional trusted `preChecks` run before policy evaluation (14); they can block
-checking but cannot issue policy verdicts or change evidence. No automatic walk
-invocations or external policy-decision stages are added.
+An allow rule's optional trusted check runs before static rule matching (14).
+It can change only a covered vote from allow to deny; it cannot change the
+matcher or produce evidence.
 
 ## 6.1 Config file & trust
 
@@ -92,10 +92,9 @@ This operation intentionally adds coverage for newly configured executables.
 It does not narrow an existing executable's policy. The hook configuration and
 individual-file schema shape are unchanged.
 
-`preChecks` MUST be concatenated in explicit-file order. IDs MUST be unique
-across the assembled checks; duplicates, including identical declarations,
-invalidate the whole set. The assembled count and summed deadlines MUST satisfy
-14 §14.2 before any check starts. Validation-only calls MUST NOT execute checks.
+Checks stay attached to their rules during assembly. All configuration
+validation MUST finish before any check starts. Validation-only calls MUST NOT
+execute checks (14 §14.2).
 
 ## 6.2 Top-level schema
 
@@ -115,9 +114,6 @@ invalidate the whole set. The assembled count and summed deadlines MUST satisfy
   "profiles": []
 }
 ```
-
-The optional `preChecks` list and its closed entries are defined in 14 §14.2;
-omission is equivalent to an empty list. It does not change policy-rule semantics.
 
 The optional `limits` object has `configBytes`, `profiles`, `rules`, `evidenceItems`, and
 `diagnosticsBytes` keys only. Omitted keys use the maxima in the accepted design; configured
@@ -216,9 +212,16 @@ Only emitted votes participate in deny dominance.
 }
 ```
 
-Rule IDs are 1–128 chars and unique per profile. `action` is `allow`, `ask`, or `deny`.
-Ask/deny messages are at most 512 chars. A `redirectPolicy` override is optional on allow rules
-only.
+For every action (`allow`, `ask`, or `deny`), a rule ID MUST contain 1–128
+Unicode scalar values and be unique within its profile. It MUST NOT contain
+Unicode whitespace or U+FEFF. A rule `message`, when present, MUST contain
+1–512 Unicode scalar values. On a failed check it provides the configured
+fallback (14 §14.3). A `redirectPolicy` override is optional on allow rules only.
+
+An allow rule MAY specify one `check` as a closed object with `command` and
+`timeoutMs` (14 §14.2). Explicit null and checks on ask, deny or fallback hints
+MUST be rejected. Check failure changes only a covered rule's vote, not its
+declared action or coverage requirements.
 
 Allow-only `expansions` grants independent variable-name lists for `arguments`,
 `optionValues`, `redirectTargets`, and `assignmentValues` (12 §12.3). Omission grants nothing.
@@ -443,9 +446,9 @@ The draft-2020-12 JSON Schema rejects unknown keys, wrong types, local union/com
 shapes, selector cardinality violations, and action-sensitive rule shapes. Semantic validation
 proves relationships JSON Schema cannot express across declarations:
 
-- `version` MUST be `4`; `defaults.action` MUST be `"ask"`; `defaults.message` and rule
-  `message` MUST be ≤ 512 chars; profile/rule/hint ids MUST be 1–128 chars; profile and rule
-  ids MUST be unique.
+- `version` MUST be `4`; `defaults.action` MUST be `"ask"`; `defaults.message`
+  MUST be ≤ 512 chars; profile and hint IDs MUST be 1–128 chars.
+  Profile IDs MUST be unique. Rule IDs and messages follow §6.4.
 - Caps: profiles count ≤ `limits.profiles`; total rules ≤ `limits.rules` (also enforced per
   profile); the raw file MUST be ≤ `limits.configBytes` bytes.
 - Cross-profile closure: every full executable spelling MUST belong to exactly

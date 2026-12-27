@@ -1,4 +1,4 @@
-# Restriction-only script checks inside the checker
+# Restriction-only script checks on allow rules
 
 Status: Proposed
 
@@ -11,58 +11,52 @@ Implementation: https://github.com/agent-guardrails/shell-warden/issues/95
 ## Context and problem statement
 
 Operators need application-specific restrictions inside existing checker
-invocations. Trusted scripts can explain failures to the agent, but cannot
-authorize commands or override ordinary policy. Project location in the current
-hook letter is not proof of actual execution cwd; native and cached allows may
-avoid checker invocation.
-
-Ordinary v3 policy decisions require actual rule attribution. A script failure is
-not an ordinary policy vote.
+invocations. A trusted script can explain why an otherwise-covered command
+should be denied. It cannot grant authorization or replace the enclosing rule's
+scope. The current hook supplies project location, not an attested execution
+workdir, and native or cached allows can avoid checker invocation.
 
 ## Decision drivers
 
-- Keep the runner simple: direct process invocation and exit-status decisions.
-- Preserve deny precedence, uncertainty and ordinary coverage requirements.
-- Provide useful bounded stdout explanations for unsuccessful checks.
-- Keep executable policy user-global and document output publishing responsibility.
-- Bound direct-child execution and I/O without promising process-tree supervision.
+- Keep restrictions attributable to the policy rule that covers the command.
+- Preserve allow coverage, ordinary deny precedence and the existing verdict
+  and hook contract.
+- Give scripts only the command and caller-supplied cwd needed for the decision.
+- Deliver bounded failure explanations without giving output decision authority.
+- Bound direct-child execution and I/O without promising process-tree cleanup.
 
 ## Considered options
 
-1. Declarative configuration alone: insufficient for arbitrary operator checks.
-2. Peer decision binaries in the hook: a broader, separate initiative,
-   https://github.com/agent-guardrails/docs/issues/12.
-3. Restriction-only scripts inside the checker: selected.
+1. Declarative rules alone: insufficient for operator-specific checks.
+2. An invocation-wide script gate: separates restrictions from rule scope
+   and requires a distinct rejection path.
+3. A check attached to an allow rule: selected.
 
 ## Decision outcome
 
-User-global configuration declares literal argv, timeout, check ID and fallback
-message. The checker sends the validated letter as JSON stdin. Exit zero
-continues ordinary evaluation; every nonzero exit blocks. Nonblank usable stdout
-on a normal nonzero exit is the primary explanation, with checker-owned check ID
-and exit-code attribution. Empty/unusable output uses the configured fallback.
-stderr and partial output from infrastructure failures are not published.
+An allow rule may attach literal argv and a timeout. The checker runs selected
+checks before static matching, once per rule and profile per letter command,
+with a shared invocation budget. Each child receives only `cwd` and `command`
+as JSON stdin. The existing matcher still determines classification and allow
+coverage; a failed check on an uncovered rule contributes no vote.
 
-stdout has no decision authority. Its bounded text is serialized into the
-existing attributed failure message, not interpreted as JSON or executable code.
-This authorizes configured scripts to publish curated agent-facing explanations;
-it does not make echoed repository content trustworthy.
+A covered rule votes allow on check success and deny on check failure, using
+the same rule identity. The check cannot change the declared action or expand
+coverage. Deny precedence, reduction and hook handling remain ordinary. Script
+outcomes do not require a separate verdict or hook error channel.
 
-All-pass execution preserves the ordinary policy-v3 verdict. Blocking uses
-checker exit 3, empty stdout and a bounded typed failure on stderr. The hook
-rejects that failure without invented rule votes or ordinary-rule budget
-downgrades.
-
-Use a directly spawned child with bounded I/O, timeout and direct-child cleanup.
-No supervisor, process-tree cleanup guarantee or cleanup after forced checker
-death is part of the selected contract. Details are in the
-[design](../design/restriction-only-prechecks.md).
+On a normal nonzero exit, bounded usable stdout supplies the explanation.
+The checker attributes it to the enclosing rule and exit code. Absent or
+unusable stdout and infrastructure faults use the rule's message or ordinary
+deny fallback. stderr, exit-zero stdout and partial output from infrastructure
+faults are not published. See the [design](../design/restriction-only-prechecks.md)
+for execution, lifecycle and diagnostic bounds.
 
 ## Consequences
 
-- Script success never grants command authorization.
+- Script success never grants authorization; ordinary coverage is still required.
 - Script authors own helper lifetimes and the confidentiality of published stdout.
-- Consumers need attributed exit-3 handling; otherwise their checker-error policy
-  applies. Strict deployment disables caching and uses `onCheckerError: deny`.
-- This does not provide a sandbox, verified execution cwd, root discovery,
-  universal launch interception or peer-checker composition.
+- An ordinary deny can affect ordinary hook budgets, and cached authorization can
+  prevent evaluation until the next checker invocation.
+- This is not a sandbox, workdir attestation, universal launch interception or
+  process-tree cleanup guarantee.

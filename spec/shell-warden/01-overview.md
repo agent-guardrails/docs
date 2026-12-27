@@ -14,10 +14,10 @@ and [ADR-0022](https://github.com/agent-guardrails/docs/blob/main/adr/0022-post-
    debug log), and fail-closed degradation. Target ≤ 400 lines.
 2. **Decision binary (`shell-warden`)** — a one-shot process owning everything about policy:
    command parsing and chain splitting (`07-command-parsing.md`), rule matching and verdict
-   composition (`08-request-processing.md`), the rules grammar (`06-engine-config.md`). It is a pure
-   function of the letter and its config: reads the letter from stdin, writes one verdict JSON to
-   stdout, exits. Implemented in Rust (ADR-0015); this spec fixes the **letter/verdict contract**
-   and the **rules grammar**, not internals.
+   composition (`08-request-processing.md`), the rules grammar (`06-engine-config.md`) and trusted
+   [allow-rule checks](14-prechecks.md). It reads the letter from stdin, evaluates policy, writes
+   one verdict JSON to stdout and exits. Implemented in Rust (ADR-0015); this spec fixes the
+   **letter/verdict contract** and the **rules grammar**, not internals.
 
 **D1 (foundational decision):** the substrate itself is the fail-closed boundary (ADR-0013).
 The hook does NOT register a permission evaluate hook (a hook-allow cannot suppress a configured

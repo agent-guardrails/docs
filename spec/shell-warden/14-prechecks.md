@@ -1,194 +1,185 @@
-# 14 — Restriction-only script checks
+# 14 — Restriction-only script checks on allow rules
 
 Version 1.1 · 2026-12-27
 
-Decision: [ADR-0033](../../adr/0033-restriction-only-prechecks.md).
-Tracking: https://github.com/agent-guardrails/shell-warden/issues/95 and
+Decision: [ADR-0033](../../adr/0033-restriction-only-prechecks.md). Tracking:
+https://github.com/agent-guardrails/shell-warden/issues/95 and
 https://github.com/agent-guardrails/docs/issues/80.
 
 Schemas: [configuration](../../schemas/shell-warden.config.v4.schema.json),
-[script request](../../schemas/shell-warden.precheck.v1.schema.json),
-[terminal failure](../../schemas/shell-warden.precheck-failure.v1.schema.json).
+[script input](../../schemas/shell-warden.precheck.v1.schema.json), and
+[verdict](../../schemas/shell-warden.verdict.v3.schema.json).
 
-## 14.1 Boundary and authority
+## 14.1 Scope and authority
 
-Configured checks MUST run once per valid evaluation invocation of the one-shot
-checker, before ordinary policy evaluation. They MUST NOT run for help, version,
-validation-only requests, invalid configuration or invalid letters. Each check
-receives the entire validated letter once, not one process per command part.
+An allow rule MAY declare one `check`. A check can make that rule vote deny
+instead of allow, but cannot select a profile, satisfy a matcher, repair coverage
+or remove uncertainty. A failed check is not a global veto. Ordinary policy
+reduction and hook behavior apply (08 §§8.3, 8.6, 8.8).
 
-Exit zero MUST leave ordinary policy unchanged. No check result may authorize a
-command, supply policy votes, repair coverage or remove uncertainty. If every
-check exits zero, evaluation MUST emit the ordinary policy-v3 result. Every
-nonzero exit or runtime failure MUST block evaluation; the first failure
-determines its diagnostic. stdout MUST NOT determine the check decision.
-
-This boundary is not every shell execution. Native OpenCode allows and reused or
-cached authorization can avoid checker invocation. `commands[].cwd` is
-caller-supplied, not attested by the checker. The current hook uses project
-location rather than actual launch workdir. Neither cwd nor projectDir proves a
-repository root. The interface provides no per-part cwd propagation or symlink
-identity. Scripts MUST NOT treat the provenance marker as runtime attestation.
+Native OpenCode permissions and reused or cached authorization can bypass
+checker invocation. Checks do not intercept every shell launch.
 
 ## 14.2 Configuration and trust
 
-The optional top-level `preChecks` list defaults to empty. Its closed entries
-contain exactly:
+The optional `check` is a closed object requiring both fields:
 
-| Field | Required constraint |
+| Field | Constraint |
 |---|---|
-| `id` | `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`; unique throughout the assembled configuration |
-| `command` | 1–32 literal string argv members, no NUL; first member an absolute executable path |
-| `timeoutMs` | integer 100–1000 ms |
-| `message` | required fallback string, 1–512 Unicode scalar values |
+| `command` | 1–32 literal argv strings without NUL; first string is an absolute executable path |
+| `timeoutMs` | integer from 100 through 1000, in milliseconds |
 
-The checker MUST enforce at most eight checks and a sum of timeouts at most
-2000 ms. Explicit-file assembly MUST concatenate checks in file order and reject
-duplicate IDs, including identical declarations. Complete per-file and assembled
-validation MUST finish before any check starts. Config-byte limits still apply.
+A `check` MUST NOT be null or appear outside an allow rule. The enclosing rule
+provides the identity and optional fallback `message` (06 §6.4). There is no
+separate check ID or message field. Explicit-file assembly retains each check
+with its enclosing rule and follows the ordinary configuration rules (06 §6.1.1).
+
+Complete configuration and letter validation MUST precede any script side
+effects. Validation-only calls MUST NOT start scripts.
 
 Checks are executable user-global policy. Operators MUST protect executables,
-interpreters, imported code, helpers and parent directories from untrusted edits.
-No repository discovery or executable-integrity proof is implied. The checker
-MUST spawn argv directly, with an empty environment and cwd `/`; it MUST NOT use
-a shell to interpret configuration argv or command text. Scripts needing an
-interpreter SHOULD declare its absolute executable path and script path as argv.
+interpreters, imports, helpers and parent directories from untrusted edits. The
+checker MUST invoke the configured argv directly, with an empty environment and
+child cwd `/`, without a shell. Scripts requiring an interpreter SHOULD name
+its absolute executable and the script path in argv. No repository discovery or
+executable-integrity proof is implied.
 
 ## 14.3 Script input and outcome
 
-stdin MUST contain one JSON request followed by EOF:
+stdin MUST contain exactly one UTF-8 JSON object followed by EOF, with
+serialized size at most 66560 bytes:
 
 ```json
-{"protocol":"shell-warden.precheck.v1","cwdProvenance":"caller-supplied","letter":{"version":1,"invocation":{"id":"m:c","sessionID":"s"},"action":"shell","commands":[{"index":0,"raw":"rg needle src","cwd":"/project"}]}}
+{"cwd":"/project","command":"rg needle src"}
 ```
 
-The validated letter's fields and command text MUST be preserved as data. The
-serialized wrapper MUST be at most 66560 bytes before spawn.
+The only fields are `cwd` and `command`, copied unchanged from `Command.cwd`
+and `Command.raw` of the current letter command. The hook supplies project
+location, not an attested execution workdir. Neither cwd nor projectDir proves
+repository-root identity. The interface does not infer a cwd for individual
+parts or resolve symlinks.
 
-The script's process status is the sole decision authority:
+The script's process status determines its outcome:
 
-| Outcome | Required behavior |
+| Outcome | Check result and explanation |
 |---|---|
-| Normal exit zero | Continue ordinary checks; ignore stdout |
-| Normal nonzero exit | Block with reason `nonzero-exit`; use usable stdout as the primary explanation |
-| Spawn failure or timeout | Block with the corresponding cause and configured fallback |
-| Signal termination | Block with `signal-exit` and configured fallback; do not invent a numeric exit code |
-| Controller I/O or direct-child cleanup failure | Block with the corresponding cause and fallback |
+| Normal exit zero | Pass; ignore stdout |
+| Normal nonzero exit | Fail; use usable stdout, then the rule's `message` |
+| Spawn failure, timeout, shared budget exhaustion, signal termination, controller I/O or direct-child cleanup failure | Fail; discard partial stdout and use the rule's `message` |
 
-The checker MUST NOT parse script stdout as a decision object. Missing,
-malformed, JSON-looking or excessive text MUST NOT change an exit-code decision.
-stderr MUST go to the null sink; it MUST NOT enter permission messages or raw logs.
+A failed check without a usable explanation or rule message MUST use
+`denied by shell-warden policy` as its explanation. Stdout MUST NOT be parsed
+as a decision object; missing,
+malformed, JSON-looking or excessive text does not change the process outcome.
+Script stderr MUST go to the null sink and MUST NOT be forwarded or logged.
 
 ### Diagnostic capture and rendering
 
-The checker MUST retain at most the first 4096 stdout bytes and discard excess
-without accumulating it. It MUST continue draining while the direct child runs,
-subject to the runtime deadline, rather than letting a full pipe stall execution.
+The checker MUST retain at most the initial 4096 stdout bytes. It MUST drain
+and discard excess while the direct child runs, subject to the deadline.
+Only normal nonzero exit may publish stdout. The checker MUST use nonblank valid
+UTF-8 output as the primary explanation, neutralize terminal/control characters
+and trim surrounding whitespace. An incomplete final code point MAY be
+discarded if the capture limit caused the cutoff; otherwise invalid UTF-8,
+or no useful text after sanitization, MUST use fallback.
 
-Only a normal nonzero exit may publish stdout. The checker MUST discard partial
-stdout on infrastructure failures. It MUST use valid nonblank UTF-8 output as
-the primary explanation and the configured message only as fallback. Invalid
-UTF-8 MUST use fallback; an incomplete final code point MAY be discarded when
-the capture limit itself caused that cutoff. Terminal/control characters MUST
-be neutralized and surrounding whitespace trimmed. If no useful text remains,
-the configured fallback MUST be used.
+The checker MUST attribute the failure to the enclosing rule and the numeric
+exit code or checker-owned fault cause. A rendered script-failure message MUST
+fit 512 Unicode scalar values, including the attribution prefix and the visible
+`… [truncated]` marker when capture or message length was cut. A usable stdout
+explanation MUST NOT be preceded by the full fallback message.
 
-The complete agent-facing message MUST fit 512 Unicode scalar values, including
-a checker-owned prefix naming the check and numeric exit code, and a visible
-`… [truncated]` marker whenever capture or message length was cut:
+Stdout is an agent-visible publishing channel. Script authors MUST omit secrets
+and unfiltered repository-controlled content. Attribution, quoting and
+control-character handling do not prevent prompt injection. Consumers MUST
+treat the text as diagnostic data, not code, authorization or higher-priority
+instructions.
 
-```text
-Check search-scope failed (exit 1):
-Search at /repo is prohibited. Select a file or subdirectory.
-```
+## 14.4 Evaluation and reduction
 
-Fallback text MUST NOT crowd out a usable script explanation. Infrastructure
-failure prefixes MUST identify their actual cause. Text MUST be JSON-serialized
-as data, never concatenated into wire syntax or interpreted as authorization.
+Before static rule comparison for a letter command, the checker MUST collect
+profiles selected by its non-dead parts. If the command has overflowed, the
+checker MUST skip checks. Otherwise it MUST evaluate all checked rules in the
+selected profiles in ascending UTF-8 byte order by profile ID, then rule ID.
+This includes rules that will later fail classification, matching or coverage.
 
-stdout is an explicitly agent-visible channel. Script authors MUST curate it
-without secrets or unfiltered repository-controlled content. Trusted script
-installation does not make its echoed data trustworthy. Attribution, quoting and
-control-character handling do not provide prompt-injection immunity. Consumers
-MUST treat the explanation as diagnostic data, not higher-priority instructions.
+The checker MUST evaluate each selected `(profileId, ruleId)` once per letter
+command and reuse the result across that command's parts. A check in a later
+command or checker invocation is evaluated anew, subject to the invocation
+budget (§14.5).
 
-## 14.4 Attributed terminal failure
+The checker MUST keep the rule's declared allow matcher and prove ordinary
+classification eligibility and coverage before using the check result to
+vote. Failed or unknown classification, matching or coverage contributes no
+vote and preserves ordinary diagnostics. A covered rule with no check or a
+passing check MUST emit `allow:<ruleId>`. A covered rule with a failed check
+MUST emit `deny:<ruleId>` with the same rule ID and ordinary deny precedence.
+The checker MUST NOT mutate the declared action or reinterpret allow coverage
+as an ordinary deny predicate.
 
-A blocked check MUST produce checker exit 3, empty stdout and one closed stderr
-object:
+A failed check on a matched allow attempt does not erase `matched`, add
+`qualified` or add a reason to `rejected`. Qualification requires successful
+coverage and an emitted allow vote. `rejected` still reports only coverage
+failures (08 §8.7).
 
-```json
-{"protocol":"shell-warden.precheck-failure.v1","invocationId":"m:c","checkId":"search-scope","reason":"nonzero-exit","message":"Check search-scope failed (exit 1):\nSearch at /repo is prohibited."}
-```
-
-The invocation ID MUST echo the letter. The total serialized failure MUST be at
-most 8192 bytes. Closed reasons are `spawn-failed`, `timeout`, `nonzero-exit`,
-`signal-exit`, `io-error` and `cleanup-failed`. The checker owns the envelope,
-attribution and cause. The message follows §14.3; exception text and stderr MUST
-NOT replace the configured fallback.
-
-The hook MUST treat a valid exit-3 failure as a distinct rejection, not a v3
-policy result. It MUST NOT invent rule IDs or spend ordinary rule rejection
-budgets. Invalid shape, echo, UTF-8, bound, or nonempty stdout MUST use the normal
-checker-error policy, never authorize execution.
+The checker MUST reduce these votes with the ordinary command and letter
+rules and emit the ordinary verdict to stdout with exit zero. The hook uses
+the ordinary rule rejection budget, checker error policy and authorization
+cache. No check-specific failure response is defined.
 
 ## 14.5 Direct-child lifetime
 
-The runner MUST directly spawn one child per check, without a supervisor or
-process-group protocol. Bounded concurrent input and output MUST prevent pipe
-backpressure from defeating the timeout while the controller is running. The
-configured deadline accounts for elapsed spawn, input delivery and execution;
-there is no independent watchdog inside a blocking OS spawn call. The hook
-remains the outer checker deadline.
+A 2000 ms invocation-wide budget starts at the first check. The checker MUST
+use the earlier of the check's deadline and the shared deadline. Once the
+shared budget is exhausted, subsequent checks MUST fail without spawning.
 
-Normal completion MUST use the direct child's exit status. The controller MUST
-NOT wait indefinitely for output EOF held by descendants. On timeout or
-controller I/O failure, it MUST terminate the direct child and attempt bounded
-reaping with a further 100 ms cleanup allowance. Cleanup failure MUST block.
-Unsupported platforms MUST fail required checks rather than skip them.
+Run one direct child per check. Bounded concurrent input and output MUST
+prevent pipe backpressure from defeating the timeout while the controller is
+running. The deadline accounts for elapsed spawn, input delivery and execution.
+A blocking OS spawn has no independent watchdog; the hook remains the outer
+checker deadline.
 
-There is no guarantee of cleaning up a script's entire descendant tree or
-terminating scripts after forced checker death. Scripts own the lifecycle of
-their helpers. This is a trusted-program runner, not a sandbox or process-tree
-supervisor.
+Normal completion MUST use the direct child's exit status without waiting
+indefinitely for output EOF held by descendants. On timeout or controller I/O
+failure, the checker MUST terminate the direct child and attempt bounded reaping
+with a separate 100 ms cleanup allowance. Cleanup failures and unsupported
+platforms MUST fail the check rather than silently skip it.
 
-## 14.6 Deployment and example
+Scripts own the lifecycle of their helpers. The runner is not a sandbox or
+process-tree supervisor and does not guarantee cleanup of descendants or
+cleanup after forced checker death.
 
-Configuration fragment, added to an otherwise complete current configuration:
+## 14.6 Example and deployment
+
+Add this fragment to an existing allow rule:
 
 ```json
-{"preChecks":[{"id":"search-scope","command":["/absolute/trusted/check-search-scope","--root","/absolute/repository"],"timeoutMs":500,"message":"Required search-scope check did not pass."}]}
+{
+  "check": {
+    "command": ["/absolute/python3", "/absolute/trusted/check-size.py"],
+    "timeoutMs": 500
+  },
+  "message": "The command text did not pass the size check."
+}
 ```
 
-The example executable is operator-provided; the checker does not install a
-search-policy implementation or discover roots. A search-target policy needs an
-explicit command grammar and conservative handling of wrappers, cwd changes,
-expansion and symlinks. No root-search guarantee is implied by this illustrative
-path.
-
-A minimal independent check can restrict command-text length without filesystem
-claims. Save this as a protected user-owned script and configure `command` as
-`["/absolute/python3", "/absolute/trusted/check-size.py"]`:
+The example script checks only raw command length; it neither parses shell
+syntax nor authorizes short commands:
 
 ```python
 import json
 import sys
 
-request = json.loads(sys.stdin.buffer.read(66561))
-if request["protocol"] != "shell-warden.precheck.v1":
-    raise ValueError("unexpected request protocol")
-if any(len(command["raw"]) > 256 for command in request["letter"]["commands"]):
+request = json.load(sys.stdin)
+if len(request["command"]) > 256:
     print("Command text exceeds 256 characters. Split it into smaller operations.")
     sys.exit(1)
 ```
 
-This example checks only raw-text length. It neither parses shell syntax nor
-authorizes short commands. The interpreter path is explicit because PATH is not
-inherited.
-
-For fresh checks, operators MUST disable hook authorization caching
-(`cache.enabled: false` or `cache.ttlMs: 0`). There is no automatic cache
-invalidation or per-result cache control. Strict failure handling uses
-`onCheckerError: deny`, covering infrastructure failures that cannot produce an
-attributed failure. The outer checker timeout SHOULD exceed the sum of check
-deadlines, direct-child cleanup allowances and normal startup/policy overhead.
+For fresh checks on each checker-eligible request, disable authorization
+caching (`cache.enabled: false` or `cache.ttlMs: 0`). There is no per-result
+cache control or automatic invalidation. The outer checker timeout SHOULD
+leave room for the check budget, cleanup allowances and normal startup and
+policy overhead. To reject checker anomalies such as an outer timeout, use
+`onCheckerError: deny`; a script failure yielding a normal deny is not a checker
+anomaly.
