@@ -2201,7 +2201,8 @@
           "prefixItems": [{"type": "string", "pattern": "^/", "not": {"pattern": "\u0000"}}],
           "items": {"type": "string", "not": {"pattern": "\u0000"}}
         },
-        "timeoutMs": {"type": "integer", "minimum": 100, "maximum": 1000}
+        "timeoutMs": {"type": "integer", "minimum": 100, "maximum": 1000},
+        "onFailure": {"type": "string", "enum": ["ask", "deny"], "default": "deny"}
       },
       "$comment": "Trusted direct argv, no expansion or environment inheritance. Failure restricts only a covered allow rule. The invocation-wide budget is enforced at runtime. See spec/shell-warden/14-prechecks.md."
     },

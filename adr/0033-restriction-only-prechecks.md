@@ -12,14 +12,15 @@ Implementation: https://github.com/agent-guardrails/shell-warden/issues/95
 
 Operators need application-specific restrictions inside existing checker
 invocations. A trusted script can explain why an otherwise-covered command
-should be denied. It cannot grant authorization or replace the enclosing rule's
-scope. The current hook supplies project location, not an attested execution
-workdir, and native or cached allows can avoid checker invocation.
+should be denied or require confirmation. It cannot grant authorization or
+replace the enclosing rule's scope. The current hook supplies project
+location, not an attested execution workdir, and native or cached allows can
+avoid checker invocation.
 
 ## Decision drivers
 
 - Keep restrictions attributable to the policy rule that covers the command.
-- Preserve allow coverage, ordinary deny precedence and the existing verdict
+- Preserve allow coverage, ordinary vote precedence and the existing verdict
   and hook contract.
 - Give scripts only the command and caller-supplied cwd needed for the decision.
 - Deliver bounded failure explanations without giving output decision authority.
@@ -34,29 +35,33 @@ workdir, and native or cached allows can avoid checker invocation.
 
 ## Decision outcome
 
-An allow rule may attach literal argv and a timeout. The checker runs selected
-checks before static matching, once per rule and profile per letter command,
-with a shared invocation budget. Each child receives only `cwd` and `command`
-as JSON stdin. The existing matcher still determines classification and allow
+An allow rule may attach literal argv, a timeout and an optional `onFailure`
+action (`ask` or `deny`, default `deny`). The checker runs selected checks
+before static matching, once per rule and profile per letter command, with a
+shared invocation budget. Each child receives only `cwd` and `command` as JSON
+stdin. The existing matcher still determines classification and allow
 coverage; a failed check on an uncovered rule contributes no vote.
 
-A covered rule votes allow on check success and deny on check failure, using
-the same rule identity. The check cannot change the declared action or expand
-coverage. Deny precedence, reduction and hook handling remain ordinary. Script
-outcomes do not require a separate verdict or hook error channel.
+A covered rule votes allow on success and the selected failure action on any
+failure, using the same rule identity. The check cannot change the declared
+action or expand coverage. Ordinary precedence (`deny > ask > allow`),
+reduction and hook handling still apply. Script outcomes do not require a
+separate verdict or hook error channel.
 
 On a normal nonzero exit, bounded usable stdout supplies the explanation.
 The checker attributes it to the enclosing rule and exit code. Absent or
-unusable stdout and infrastructure faults use the rule's message or ordinary
-deny fallback. stderr, exit-zero stdout and partial output from infrastructure
-faults are not published. See the [design](../design/restriction-only-prechecks.md)
-for execution, lifecycle and diagnostic bounds.
+unusable stdout and infrastructure faults use the rule's message or the
+general fallback for the selected action. stderr, exit-zero stdout and partial
+output from infrastructure faults are not published. See the
+[design](../design/restriction-only-prechecks.md) for execution, lifecycle and
+diagnostic bounds.
 
 ## Consequences
 
 - Script success never grants authorization; ordinary coverage is still required.
 - Script authors own helper lifetimes and the confidentiality of published stdout.
-- An ordinary deny can affect ordinary hook budgets, and cached authorization can
-  prevent evaluation until the next checker invocation.
+- A deny can affect ordinary hook budgets. An ask leaves the native prompt in
+  place without forwarding the check message. Cached authorization can prevent
+  evaluation until the next checker invocation.
 - This is not a sandbox, workdir attestation, universal launch interception or
   process-tree cleanup guarantee.

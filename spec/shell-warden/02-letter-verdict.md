@@ -115,7 +115,7 @@ already a free-form object, so it carries the v2 diagnostics of §2.3 without an
 
 The hook MUST NOT use stdout from a nonzero exit. Garbage MUST NOT become a
 verdict. Timeout or malformed output uses `onCheckerError ∈ {ask, deny}`.
-A failed allow-rule check that yields a deny is an ordinary verdict on exit
+A failed allow-rule check yielding ask or deny is an ordinary verdict on exit
 zero, not a checker anomaly (14 §14.4).
 
 ## 2.5 Config lifecycle (one-shot posture)

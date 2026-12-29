@@ -57,24 +57,31 @@ agree. Default policies remain unchanged.
 
 Configuration tests MUST cover omission, allow-only placement, exact limits and
 limit excess, invalid fields or null, valid checks across assembled profiles,
-and invalid later documents with no script side effects. Test rule ID and
-message length limits with multibyte scalar values, reject explicit empty
-messages, and reject U+0085 in rule IDs for each action. Rule IDs reused in
-separate profiles MUST retain independent check results.
+and invalid later documents with no script side effects. Schema vectors MUST
+accept omitted `onFailure`, explicit `"deny"` and explicit `"ask"`, and reject
+null, `"allow"`, unknown strings and non-string values. Invalid `onFailure`
+MUST be rejected before any check starts. Test rule ID and message length
+limits with multibyte scalar values, reject explicit empty messages, and
+reject U+0085 in rule IDs for each action. Rule IDs reused in separate profiles
+MUST retain independent check results.
 
 CLI tests MUST cover the exact two-field input, canonical order before static
 comparison, reuse across parts, reevaluation for later commands, execution of
 checks whose rules later prove uncovered, and skipping checks on overflow.
-Check success MUST preserve ordinary coverage and uncertainty. A failed check
-MUST vote deny with the existing rule ID only for a covered rule, win over
-other allows and leave that attempt unqualified without adding coverage
-reasons. Failed coverage MUST still emit no vote.
+Check success MUST preserve ordinary coverage and uncertainty. On failure,
+omitted and explicit deny MUST vote deny, and explicit ask MUST vote ask.
+All failed outcomes listed in 14 §14.3 MUST use the selected action. Failure
+votes MUST use the existing rule ID and leave a covered attempt matched but
+unqualified without adding coverage reasons. Ordinary deny MUST beat a
+check-induced ask, and a check-induced ask MUST beat a peer allow. Failed
+coverage MUST still emit no vote.
 
 Diagnostic tests MUST cover stdout as the primary nonzero-exit explanation,
-empty/unusable-output fallback, ignored exit-zero output, stderr exclusion,
-4096-byte capture and 512-scalar message boundaries, Unicode cutoffs and visible
-truncation. JSON-looking stdout MUST have no decision authority. Infrastructure
-failures MUST discard partial explanations.
+the configured message and action-specific fallback for empty or unusable
+output, ignored exit-zero output, stderr exclusion, 4096-byte capture and
+512-scalar message boundaries, Unicode cutoffs and visible truncation.
+JSON-looking stdout MUST have no decision authority. Infrastructure failures
+MUST discard partial explanations.
 
 macOS and Linux lifecycle verification MUST cover non-reading stdin, output
 floods, direct-child timeout and reaping, shared budget exhaustion without a
@@ -83,9 +90,11 @@ Tests MUST NOT assume descendant-tree cleanup or cleanup after forced checker
 death. Completion reports MUST distinguish tested platforms from unavailable
 verification.
 
-Real checker-to-hook integration MUST consume an ordinary exit-zero verdict,
-expose the script explanation or rule fallback through the deny message, and
-apply the ordinary rejection budget to the rule ID.
+Real checker-to-hook integration MUST consume ordinary exit-zero verdicts.
+An ask MUST leave the native prompt in place without replying or forwarding
+the failure diagnostic. A deny MUST expose the script explanation or fallback
+through the deny message and apply the ordinary rejection budget to the rule
+ID.
 
 ## 10.2 Golden format
 

@@ -78,12 +78,22 @@ test("v4 config generator marks fixtures with runnable rule checks as validation
   success(directory, configGenerator);
   const { fixtures } = JSON.parse(fs.readFileSync(path.join(directory, configFixtures, "manifest.json"), "utf8"));
 
-  for (const name of ["valid/check-direct.json", "valid/checks-in-multiple-profiles.json"]) {
+  for (const name of [
+    "valid/check-direct.json",
+    "valid/check-on-failure-deny.json",
+    "valid/check-on-failure-ask.json",
+    "valid/checks-in-multiple-profiles.json",
+  ]) {
     const fixture = fixtures.find(f => f.path === name);
     assert.ok(fixture, `missing fixture ${name}`);
     assert.equal(fixture.validateOnly, true, name);
   }
-  for (const name of ["valid/argument-home.json", "invalid/check-on-deny.json"]) {
+  for (const name of [
+    "valid/argument-home.json",
+    "invalid/check-on-deny.json",
+    "invalid/check-on-failure-null.json",
+    "invalid/check-on-failure-allow.json",
+  ]) {
     const fixture = fixtures.find(f => f.path === name);
     assert.ok(fixture, `missing fixture ${name}`);
     assert.equal(fixture.validateOnly, undefined, name);

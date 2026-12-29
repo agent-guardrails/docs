@@ -106,10 +106,10 @@ runtime paths. Ordinary unknown composition and restrictive floors remain in for
    noexec evidence (07 §7.2) MUST NOT receive an allow from a rule omitting this
    constraint. The constraint never replaces another coverage obligation.
    A covered rule with no check or a passing check emits allow. If the check
-   failed, the covered rule emits deny under the same rule ID and contributes
-   its failure diagnostic as its message (14). The rule's declared action and
-   matcher stay unchanged; an uncovered or unknown allow proof emits no vote,
-   even after a failed check.
+   failed, the covered rule emits ask or deny according to `check.onFailure`
+   (default deny) under the same rule ID and contributes its failure diagnostic
+   as its message (14). The rule's declared action and matcher stay unchanged;
+   an uncovered or unknown allow proof emits no vote, even after a failed check.
 3. **Per-part reduction** by the fixed lattice `allow < ask < deny`; no emitted vote ⇒
    ask. A restrictive unknown floor prevents allow but not a conclusive deny.
    Unknown allow proofs emit no vote and do not veto other allows.
@@ -117,7 +117,7 @@ runtime paths. Ordinary unknown composition and restrictive floors remain in for
    phase, and no configuration-order meaning.
 4. **Part message**: when a vote wins, the per-part deciding rule is the rule with the
    lexicographically smallest UTF-8 byte sequence among that action's emitted votes; its
-   message (if any) travels with the part outcome. A check-induced deny uses
+   message (if any) travels with the part outcome. A check-induced ask or deny uses
    the message from 14 §14.3. When NO rule emits a vote (bare default ask), the selected
    profile's `fallbackHints` are considered: hints with no `match` or a satisfied ordinary
    `match` qualify, and the lexicographically smallest UTF-8 byte sequence among qualifying hint IDs supplies the part

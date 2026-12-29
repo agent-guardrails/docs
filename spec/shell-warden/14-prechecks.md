@@ -12,27 +12,30 @@ Schemas: [configuration](../../schemas/shell-warden.config.v4.schema.json),
 
 ## 14.1 Scope and authority
 
-An allow rule MAY declare one `check`. A check can make that rule vote deny
-instead of allow, but cannot select a profile, satisfy a matcher, repair coverage
-or remove uncertainty. A failed check is not a global veto. Ordinary policy
-reduction and hook behavior apply (08 §§8.3, 8.6, 8.8).
+An allow rule MAY declare one `check`. A check can make that rule vote ask or
+deny instead of allow, but cannot select a profile, satisfy a matcher, repair
+coverage or remove uncertainty. A failed check is not a global veto. Ordinary
+policy reduction and hook behavior apply (08 §§8.3, 8.6, 8.8).
 
 Native OpenCode permissions and reused or cached authorization can bypass
 checker invocation. Checks do not intercept every shell launch.
 
 ## 14.2 Configuration and trust
 
-The optional `check` is a closed object requiring both fields:
+The optional `check` is a closed object:
 
 | Field | Constraint |
 |---|---|
-| `command` | 1–32 literal argv strings without NUL; first string is an absolute executable path |
-| `timeoutMs` | integer from 100 through 1000, in milliseconds |
+| `command` | Required. 1–32 literal argv strings without NUL; first string is an absolute executable path. |
+| `timeoutMs` | Required. Integer from 100 through 1000, in milliseconds. |
+| `onFailure` | Optional. String `"ask"` or `"deny"`; omission means `"deny"`. |
 
-A `check` MUST NOT be null or appear outside an allow rule. The enclosing rule
-provides the identity and optional fallback `message` (06 §6.4). There is no
-separate check ID or message field. Explicit-file assembly retains each check
-with its enclosing rule and follows the ordinary configuration rules (06 §6.1.1).
+A `check` MUST NOT be null or appear outside an allow rule. For `onFailure`,
+the checker MUST reject other strings (including `"allow"`) and all
+non-string values, including null. The enclosing rule provides the identity
+and optional fallback `message` (06 §6.4). There is no separate check ID or message field.
+Explicit-file assembly retains each check with its enclosing rule and follows
+the ordinary configuration rules (06 §6.1.1).
 
 Complete configuration and letter validation MUST precede any script side
 effects. Validation-only calls MUST NOT start scripts.
@@ -65,13 +68,14 @@ The script's process status determines its outcome:
 |---|---|
 | Normal exit zero | Pass; ignore stdout |
 | Normal nonzero exit | Fail; use usable stdout, then the rule's `message` |
-| Spawn failure, timeout, shared budget exhaustion, signal termination, controller I/O or direct-child cleanup failure | Fail; discard partial stdout and use the rule's `message` |
+| Spawn failure, timeout, shared budget exhaustion, signal termination, controller I/O failure, direct-child cleanup failure or unsupported platform | Fail; discard partial stdout and use the rule's `message` |
 
-A failed check without a usable explanation or rule message MUST use
-`denied by shell-warden policy` as its explanation. Stdout MUST NOT be parsed
-as a decision object; missing,
-malformed, JSON-looking or excessive text does not change the process outcome.
-Script stderr MUST go to the null sink and MUST NOT be forwarded or logged.
+A failed check with neither a usable script explanation nor a useful configured
+rule message MUST use `denied by shell-warden policy` for `deny` or
+`confirmation required by shell-warden policy` for `ask`. Stdout MUST NOT be
+parsed as a decision object; missing, malformed, JSON-looking or excessive
+text does not change the process outcome. Script stderr MUST go to the null
+sink and MUST NOT be forwarded or logged.
 
 ### Diagnostic capture and rendering
 
@@ -112,20 +116,23 @@ The checker MUST keep the rule's declared allow matcher and prove ordinary
 classification eligibility and coverage before using the check result to
 vote. Failed or unknown classification, matching or coverage contributes no
 vote and preserves ordinary diagnostics. A covered rule with no check or a
-passing check MUST emit `allow:<ruleId>`. A covered rule with a failed check
-MUST emit `deny:<ruleId>` with the same rule ID and ordinary deny precedence.
-The checker MUST NOT mutate the declared action or reinterpret allow coverage
-as an ordinary deny predicate.
+passing check MUST emit `allow:<ruleId>`. For every failed outcome (§14.3),
+a covered rule MUST emit `ask:<ruleId>` or `deny:<ruleId>` according to
+`onFailure`, with the same rule ID. The checker MUST NOT mutate the declared
+action or reinterpret allow coverage as an ordinary ask or deny predicate.
 
 A failed check on a matched allow attempt does not erase `matched`, add
 `qualified` or add a reason to `rejected`. Qualification requires successful
 coverage and an emitted allow vote. `rejected` still reports only coverage
 failures (08 §8.7).
 
-The checker MUST reduce these votes with the ordinary command and letter
-rules and emit the ordinary verdict to stdout with exit zero. The hook uses
-the ordinary rule rejection budget, checker error policy and authorization
-cache. No check-specific failure response is defined.
+The checker MUST apply ordinary vote precedence (`deny > ask > allow`) and
+command and letter reduction, and emit the ordinary verdict to stdout with
+exit zero. An ordinary deny therefore beats a check-induced ask, and a
+check-induced ask beats a peer allow. On a final ask, the hook leaves the
+native prompt in place without replying or forwarding the check message to
+the user. On deny, it uses existing deny message and rule rejection budget
+handling. Checker error policy and authorization caching are unchanged.
 
 ## 14.5 Direct-child lifetime
 
@@ -157,7 +164,8 @@ Add this fragment to an existing allow rule:
 {
   "check": {
     "command": ["/absolute/python3", "/absolute/trusted/check-size.py"],
-    "timeoutMs": 500
+    "timeoutMs": 500,
+    "onFailure": "ask"
   },
   "message": "The command text did not pass the size check."
 }
@@ -181,5 +189,5 @@ caching (`cache.enabled: false` or `cache.ttlMs: 0`). There is no per-result
 cache control or automatic invalidation. The outer checker timeout SHOULD
 leave room for the check budget, cleanup allowances and normal startup and
 policy overhead. To reject checker anomalies such as an outer timeout, use
-`onCheckerError: deny`; a script failure yielding a normal deny is not a checker
-anomaly.
+`onCheckerError: deny`; a script failure yielding a normal ask or deny is not
+a checker anomaly.

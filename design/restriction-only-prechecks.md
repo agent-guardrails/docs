@@ -16,16 +16,19 @@ A policy allow rule may declare one `check`:
 {
   "check": {
     "command": ["/absolute/trusted/check-search-scope", "--root", "/absolute/repository"],
-    "timeoutMs": 500
+    "timeoutMs": 500,
+    "onFailure": "ask"
   }
 }
 ```
 
 The optional field is absent on rules without a check. When present, it is a
-closed object with both fields required; `null` is invalid. The command contains
-1–32 literal argv strings without NUL, with an absolute executable at index
-zero. `timeoutMs` is an integer from 100 through 1000. A check has no separate
-identity or fallback; it uses the enclosing rule's identity and message.
+closed object with `command` and `timeoutMs` required; `null` is invalid. The
+command contains 1–32 literal argv strings without NUL, with an absolute
+executable at index zero. `timeoutMs` is an integer from 100 through 1000.
+The optional `onFailure` selects `"ask"` or `"deny"`; omission means `"deny"`.
+Null, other strings (including `"allow"`), and non-string values are invalid.
+A check uses the enclosing rule's identity and configured message.
 
 Programs, interpreters, imports, helpers and parent directories are trusted
 user-installed policy. The checker validates the entire assembled configuration
@@ -67,29 +70,34 @@ diagnostics. For a covered allow rule:
 | Check outcome | Rule vote |
 |---|---|
 | Absent or exited zero | `allow:<ruleId>` |
-| Normal nonzero exit or execution fault | `deny:<ruleId>` |
+| Normal nonzero exit or execution fault | `ask:<ruleId>` or `deny:<ruleId>`, as selected by `onFailure` |
 
 A covered allow attempt remains `matched` when its check fails but is not
 `qualified`. Qualification requires successful coverage and an allow vote.
 `rejected` reports coverage failures only; script failures add no reason to
-its catalog. Do not reinterpret the allow matcher as a deny predicate or
-mutate the rule's action. Ordinary deny precedence, command and letter
-reduction, and message selection apply. A failed check is not a global veto.
+its catalog. Do not reinterpret the allow matcher as an ask or deny predicate or
+mutate the rule's action. The selected failure action applies to all failure
+causes, including spawn, timeout, shared budget exhaustion, signal, I/O,
+cleanup and unsupported platforms. Ordinary vote precedence
+(`deny > ask > allow`), command and letter reduction, and message selection
+apply. A failed check is not a global veto.
 
 The checker returns the ordinary verdict on stdout with exit zero. The
-verdict protocol and validator are unchanged. The hook applies its ordinary
-deny budgets, error handling and caching; there is no check-specific path.
+verdict protocol and validator are unchanged. The hook handles an `ask`
+without a reply: the native prompt remains and the hook does not forward the
+failure message to the user. For `deny`, existing message and budget handling
+apply. Error handling and caching also remain unchanged.
 Native OpenCode allows and reused or cached authorization can avoid a checker
 invocation. Exit zero from a script never authorizes a command by itself.
 
 ## Diagnostics
 
 For a normal nonzero exit, bounded usable stdout is the primary explanation.
-If none remains, use the rule's configured `message`, then the ordinary deny
-fallback, `denied by shell-warden policy`. For an execution fault, including
-spawn, timeout, signal, I/O or
-cleanup failure, discard partial stdout and use the same fallback sequence.
-Exit-zero stdout is ignored.
+If none remains, use the rule's configured `message` if useful, then
+`denied by shell-warden policy` for `deny` or
+`confirmation required by shell-warden policy` for `ask`. For an execution
+fault, discard partial stdout and use the same fallback sequence. Exit-zero
+stdout is ignored.
 
 Retain at most the initial 4096 stdout bytes; drain excess while the direct
 child runs. Send stderr to the null sink; it is not forwarded or automatically
@@ -118,8 +126,8 @@ the hook remains the outer checker deadline.
 Normal completion uses the direct child's exit status without waiting
 indefinitely for output EOF held by descendants. On deadline or controller
 failure, terminate the direct child and attempt bounded reaping within a
-separate 100 ms cleanup allowance. Unsupported platforms fail checked rules
-rather than silently skip their checks.
+separate 100 ms cleanup allowance. Unsupported platforms fail checks rather
+than silently skip them.
 
 This runner is not a sandbox or process-tree supervisor. Scripts own the
 lifecycle of their helpers. Descendant cleanup and cleanup after forced
@@ -127,12 +135,14 @@ checker termination are not guaranteed.
 
 ## Verification
 
-- Validate the allow-only rule shape, argv and timeout boundaries, assembled
-  policies and exact two-field script input.
+- Validate the allow-only rule shape, argv and timeout boundaries, the closed
+  optional `onFailure` enum, assembled policies and exact two-field script input.
 - Exercise per-command order and reuse, rerun on later commands, execution of
   later-uncovered rules, overflow skipping and the no-effects validation flow.
-- Test ordinary allow/deny votes, coverage diagnostics, deny precedence and
-  message propagation through the CLI; preserve the ordinary hook contract.
+- Test successful allow, default and explicit deny, and explicit ask votes;
+  verify coverage diagnostics, `deny > ask > allow` precedence and messages
+  through the CLI. Keep the existing hook path for deny and the native prompt
+  for ask.
 - Verify nonzero stdout, fallback, exit-zero silence, byte/scalar boundaries,
   stderr exclusion and partial-output discard on infrastructure faults.
 - Exercise input backpressure, output floods, budget exhaustion without spawn,

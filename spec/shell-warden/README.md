@@ -34,7 +34,7 @@ state (deny budgets, allow cache, debug log) and applies verdicts tighten-only.
 | [11-roadmap.md](https://github.com/agent-guardrails/docs/blob/main/spec/shell-warden/11-roadmap.md) | delivery | milestones, open questions |
 | [12-contextual-parameters.md](https://github.com/agent-guardrails/docs/blob/main/spec/shell-warden/12-contextual-parameters.md) | contextual contract | **context grants, unknown predicates, coverage, and verdict v3 diagnostics** |
 | [13-bounded-symbolic-paths.md](13-bounded-symbolic-paths.md) | configuration v4 | **expression identity, bounded paths/glob, whole-list exact, policy adoption and validation** |
-| [14-prechecks.md](14-prechecks.md) | restriction-only checks on allow rules | **trusted script configuration, bounded runtime, ordinary deny votes, caller-supplied cwd and cache limits** |
+| [14-prechecks.md](14-prechecks.md) | restriction-only checks on allow rules | **trusted script configuration, bounded runtime, ordinary ask or deny votes (default deny), caller-supplied cwd and cache limits** |
 | [HANDOFF-verdict-v2.md](https://github.com/agent-guardrails/docs/blob/main/spec/shell-warden/HANDOFF-verdict-v2.md) | implementation | separate Rust checker and TypeScript hook verdict-v2 work |
 | [shell-legible-gate design](https://github.com/agent-guardrails/docs/blob/main/design/shell-legible-gate.md) | design | readability gate, standalone binary (ADR-0007 superseded 0007: separate project) |
 | [shell-warden-verdict-v2 design](https://github.com/agent-guardrails/docs/blob/main/design/shell-warden-verdict-v2.md) | design | accepted verdict-v2 direction and migration |

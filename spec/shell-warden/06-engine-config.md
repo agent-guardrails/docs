@@ -218,10 +218,11 @@ Unicode whitespace or U+FEFF. A rule `message`, when present, MUST contain
 1–512 Unicode scalar values. On a failed check it provides the configured
 fallback (14 §14.3). A `redirectPolicy` override is optional on allow rules only.
 
-An allow rule MAY specify one `check` as a closed object with `command` and
-`timeoutMs` (14 §14.2). Explicit null and checks on ask, deny or fallback hints
-MUST be rejected. Check failure changes only a covered rule's vote, not its
-declared action or coverage requirements.
+An allow rule MAY specify one `check` as a closed object with required
+`command` and `timeoutMs` and optional `onFailure` (`"ask"` or `"deny"`;
+default `"deny"`) (14 §14.2). Explicit null and checks on ask, deny or fallback
+hints MUST be rejected. Check failure changes only a covered rule's vote, not
+its declared action or coverage requirements.
 
 Allow-only `expansions` grants independent variable-name lists for `arguments`,
 `optionValues`, `redirectTargets`, and `assignmentValues` (12 §12.3). Omission grants nothing.
