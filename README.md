@@ -23,6 +23,7 @@ Knowledge base for the organization's projects: **decisions**, **specifications*
 | Product | Spec | Schemas |
 |---|---|---|
 | `shell-warden` (decision binary) + `opencode-shell-warden-hook` (OpenCode V2 thin hook) | [`spec/shell-warden/`](https://github.com/agent-guardrails/docs/blob/main/spec/shell-warden/README.md) | Active: [letter v1](schemas/shell-warden.letter.v1.schema.json), [verdict v3](schemas/shell-warden.verdict.v3.schema.json), [config v4](schemas/shell-warden.config.v4.schema.json); earlier schemas are historical |
+| `shell-warden-preflight-mcp` (proposed local advisory tool) | [Draft skeleton](spec/shell-warden-preflight/README.md) | Draft: [tool input](schemas/shell-warden-preflight.input.schema.json), [structured tool output](schemas/shell-warden-preflight.output.schema.json) |
 | `pr-review` (auditable pull request review workflow) | [`spec/pr-review/`](spec/pr-review/README.md) | [`schemas/pr-review-bundle.v1.schema.json`](schemas/pr-review-bundle.v1.schema.json), [`schemas/pr-review-findings.v1.schema.json`](schemas/pr-review-findings.v1.schema.json) |
 | `shell-legible` (readability gate, standalone binary) + `opencode-shell-legible-hook` (planned) | — | — |
 | `agent-skills` (public portable Agent Skills pack) | [`spec/agent-skills/`](spec/agent-skills/README.md) | [`schemas/agent-skills-catalog.v1.schema.json`](schemas/agent-skills-catalog.v1.schema.json) |
@@ -65,6 +66,7 @@ paths and direct v4 adoption without a built-in migrator or old-checker replay g
 | [0030](adr/0030-order-sensitive-invocation-constraints.md) | Explicit ordered argv constraints and opt-in Bash noexec recognition | Accepted |
 | [0031](adr/0031-self-contained-configuration-v4-tooling.md) | Self-contained configuration v4 and verdict v3 tooling | Accepted |
 | [0032](adr/0032-bounded-bash-script-execution.md) | Bounded Bash script execution and opaque startup context | Accepted; implementation pending in https://github.com/agent-guardrails/shell-warden/issues/74 |
+| [0034](adr/0034-advisory-shell-warden-preflight-mcp.md) | Standalone advisory Shell Warden preflight over local stdio MCP | Proposed |
 
 ## Conventions
 

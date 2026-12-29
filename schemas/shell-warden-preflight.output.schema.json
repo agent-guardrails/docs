@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/agent-guardrails/docs/main/schemas/shell-warden-preflight.output.schema.json",
+  "title": "Shell Warden preflight check_shell structured output",
+  "type": "object",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["advisory", "executed", "evaluation"],
+      "additionalProperties": false,
+      "properties": {
+        "advisory": { "const": true },
+        "executed": { "const": false },
+        "evaluation": { "$ref": "shell-warden.verdict.v3.schema.json" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["advisory", "executed", "error"],
+      "additionalProperties": false,
+      "properties": {
+        "advisory": { "const": true },
+        "executed": { "const": false },
+        "error": {
+          "type": "object",
+          "required": ["code", "message"],
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "invalid_arguments",
+                "busy",
+                "pin_mismatch",
+                "checker_unavailable",
+                "timeout",
+                "cancelled",
+                "checker_exit",
+                "output_limit",
+                "invalid_response",
+                "shutting_down"
+              ]
+            },
+            "message": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        }
+      }
+    }
+  ],
+  "$comment": "This schema describes structuredContent only. The runtime validates evaluation semantics against the submitted letter, emits equivalent JSON text, sets isError by result form, and caps the serialized MCP tool result at 1 MiB."
+}

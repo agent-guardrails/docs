@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/agent-guardrails/docs/main/schemas/shell-warden-preflight.input.schema.json",
+  "title": "Shell Warden preflight check_shell input",
+  "type": "object",
+  "required": ["command", "cwd"],
+  "additionalProperties": false,
+  "properties": {
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8192,
+      "not": { "pattern": "\\u0000" }
+    },
+    "cwd": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "^/",
+      "not": { "pattern": "\\u0000" }
+    }
+  },
+  "$comment": "Runtime rejects lone UTF-16 surrogates and enforces 1–8192 UTF-8 bytes for command and 1–4096 UTF-8 bytes for cwd. The caller-supplied absolute POSIX cwd is lexical and hypothetical."
+}
