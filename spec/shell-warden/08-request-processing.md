@@ -1,6 +1,7 @@
 # 08 — Decision Pipeline (checker) & Hook Application
 
-Version 4.4 · 2026-12-26 · Bash execution preserves independent wrapper coverage
+Version 4.5 · 2026-12-27 · Allow-rule checks run before static rule matching (14).
+Bash execution preserves independent wrapper coverage
 (07 §7.2). Configuration v4 behavior follows
 [13 — Bounded symbolic paths](13-bounded-symbolic-paths.md). Contextual behavior follows
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
@@ -15,13 +16,14 @@ and https://github.com/agent-guardrails/docs/issues/51.
 ## 8.1 Checker pipeline (per letter)
 
 ```
-read letter                 → validate per 02 §2.2; violation ⇒ exit 1 (never stdout)
 load + validate config      → strict per 06 §6.1/§6.9; invalid ⇒ exit 2 (no stdout)
+read bounded letter         → validate per 02 §2.2; violation ⇒ exit 1 (never stdout)
 for each command:
     split (07 §7.2)         → recursive executable-part extraction; scanner-split is NEVER trusted
     select profile per part → lexical, unique by config validation (§8.2)
     parse options per part  → per-profile grammar (06 §6.3); failures ⇒ invalid evidence
     run analyzer per part   → closed fact catalog; xargs-v1 may emit analyzer-command parts (§8.4)
+    run selected rule checks → once per (profileId, ruleId), skipping overflowed commands (14)
     produce path coordinates from the profile's pathSources (§8.5)
     resolve effective redirect policy for every allow rule (§8.4 reduction step 1)
     match rules and collect votes (§8.3); allow additionally needs the coverage proof (§8.3)
@@ -31,9 +33,10 @@ aggregate across commands   → most-restrictive verdict + message (§8.6)
 write verdict JSON          → exit 0
 ```
 
-All parts are evaluated regardless of earlier verdicts (complete per-part diagnostics in one
-pass); rule evaluation itself never short-circuits: every matching rule is evaluated and
-emits its vote.
+All parts are evaluated regardless of earlier verdicts. Rule evaluation does
+not short-circuit: each applicable rule is evaluated and each qualifying match
+emits a vote. Check outcomes cannot alter profile selection, classification,
+matching, coverage or uncertainty (14 §14.4).
 
 ## 8.2 Profile selection and option parsing
 
@@ -102,14 +105,20 @@ runtime paths. Ordinary unknown composition and restrictive floors remain in for
    after the head, not the permuted positional/option views. Newly activated Bash
    noexec evidence (07 §7.2) MUST NOT receive an allow from a rule omitting this
    constraint. The constraint never replaces another coverage obligation.
+   A covered rule with no check or a passing check emits allow. If the check
+   failed, the covered rule emits ask or deny according to `check.onFailure`
+   (default deny) under the same rule ID and contributes its failure diagnostic
+   as its message (14). The rule's declared action and matcher stay unchanged;
+   an uncovered or unknown allow proof emits no vote, even after a failed check.
 3. **Per-part reduction** by the fixed lattice `allow < ask < deny`; no emitted vote ⇒
    ask. A restrictive unknown floor prevents allow but not a conclusive deny.
    Unknown allow proofs emit no vote and do not veto other allows.
    There is no numeric priority, no first-match or last-match behavior, no refinement
    phase, and no configuration-order meaning.
 4. **Part message**: when a vote wins, the per-part deciding rule is the rule with the
-   lexicographically smallest UTF-8 byte sequence among that action's emitted votes; its `message` (if any)
-   travels with the part outcome. When NO rule emits a vote (bare default ask), the selected
+   lexicographically smallest UTF-8 byte sequence among that action's emitted votes; its
+   message (if any) travels with the part outcome. A check-induced ask or deny uses
+   the message from 14 §14.3. When NO rule emits a vote (bare default ask), the selected
    profile's `fallbackHints` are considered: hints with no `match` or a satisfied ordinary
    `match` qualify, and the lexicographically smallest UTF-8 byte sequence among qualifying hint IDs supplies the part
    message. Fallback hints never vote and never fire when a rule vote exists.
@@ -180,8 +189,8 @@ full `facts` object (02 §2.10, selected by `limits.diagnosticsBytes`) records:
 | `reasons` | stable reason codes seen in the graph, sorted and deduplicated by UTF-8 bytes before any bounded selection |
 | `selectedProfiles` | profile ids selected by non-dead parts, including wrapper parents, in part order |
 | `matched` | conclusive ordinary predicate matches; for allow, profile/explicit-classification-eligible proof attempts before coverage (sorted, unique). Unknown restrictions are not matched votes. |
-| `qualified` | ids of allow rules whose coverage proof passed |
-| `rejected` | one canonical object `{ "ruleId": id, "reasons": [stable coverage codes] }` per rejected allow rule ID; each object carries all its coverage codes sorted and deduplicated by UTF-8 bytes |
+| `qualified` | ids of allow rules with a successful coverage proof and an emitted allow vote |
+| `rejected` | one canonical object `{ "ruleId": id, "reasons": [stable coverage codes] }` per rejected allow rule ID, with each rule's codes sorted and deduplicated by UTF-8 bytes; script failures add no coverage reasons |
 | `votes` | emitted vote strings `"{action}:{ruleId}"` in evaluation order. Default asks are not votes. |
 | `uncertain` | canonical restrictive-rule IDs and responsible predicate coordinates (12 §12.6); uncertainty is not a matched vote |
 

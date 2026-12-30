@@ -68,6 +68,13 @@ paths and direct v4 adoption without a built-in migrator or old-checker replay g
 
 ## Conventions
 
+Proposed addition: [ADR-0033](adr/0033-restriction-only-prechecks.md),
+[design](design/restriction-only-prechecks.md), and
+[restriction-only checks on allow rules](spec/shell-warden/14-prechecks.md),
+tracked by https://github.com/agent-guardrails/docs/issues/80. A failed check
+can make its enclosing allow rule vote ask or deny (`check.onFailure`, default
+deny) without changing the verdict protocol.
+
 - Normative keywords per RFC 2119.
 - Engines are named `shell-*`; OpenCode hook plugins are `opencode-<engine>-hook`.
 - Documentation changes ship in the same change that alters the described behavior.

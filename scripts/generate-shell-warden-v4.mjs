@@ -51,8 +51,94 @@ function vector(name, valid, mutate, schemaValid = valid) {
   mutate(value, value.profiles[0].rules[0]);
   const relative = `${valid ? "valid" : "invalid"}/${name}.json`;
   emit(relative, value);
-  fixtures.push({ path: relative, valid, ...(schemaValid !== valid ? { schemaValid } : {}) });
+  fixtures.push({
+    path: relative, valid,
+    ...(schemaValid !== valid ? { schemaValid } : {}),
+    ...(valid && value.profiles.some(p => p.rules.some(r => r.check)) ? { validateOnly: true } : {}),
+  });
 }
+
+const ruleCheck = { command: ["/trusted/check"], timeoutMs: 500 };
+
+for (const [name, valid, mutate] of [
+  ["direct", true, p => { p.command = ["/trusted/check", "literal argument", "$HOME"]; }],
+  ["argv-minimum", true, () => {}],
+  ["argv-maximum", true, p => { p.command = ["/trusted/check", ...Array(31).fill("")]; }],
+  ["argv-over-maximum", false, p => { p.command = ["/trusted/check", ...Array(32).fill("")]; }],
+  ["empty-command", false, p => { p.command = []; }],
+  ["missing-command", false, p => { delete p.command; }],
+  ["relative-executable", false, p => { p.command = ["check"]; }],
+  ["non-string-argument", false, p => { p.command.push(1); }],
+  ["nul-argument", false, p => { p.command.push("\u0000"); }],
+  ["nul-executable", false, p => { p.command = ["/trusted/\u0000check"]; }],
+  ["timeout-minimum", true, p => { p.timeoutMs = 100; }],
+  ["timeout-maximum", true, p => { p.timeoutMs = 1000; }],
+  ["timeout-below-minimum", false, p => { p.timeoutMs = 99; }],
+  ["timeout-over-maximum", false, p => { p.timeoutMs = 1001; }],
+  ["fractional-timeout", false, p => { p.timeoutMs = 500.5; }],
+  ["missing-timeout", false, p => { delete p.timeoutMs; }],
+  ["on-failure-deny", true, p => { p.onFailure = "deny"; }],
+  ["on-failure-ask", true, p => { p.onFailure = "ask"; }],
+  ["on-failure-null", false, p => { p.onFailure = null; }],
+  ["on-failure-allow", false, p => { p.onFailure = "allow"; }],
+  ["on-failure-unknown", false, p => { p.onFailure = "reject"; }],
+  ["on-failure-number", false, p => { p.onFailure = 1; }],
+  ["on-failure-object", false, p => { p.onFailure = { action: "ask" }; }],
+  ["on-failure-array", false, p => { p.onFailure = ["ask"]; }],
+  ["unknown-id", false, p => { p.id = "scope"; }],
+  ["unknown-message", false, p => { p.message = "Use an explicit scope."; }],
+]) {
+  vector(`check-${name}`, valid, (_c, r) => {
+    r.check = structuredClone(ruleCheck);
+    mutate(r.check);
+  });
+}
+vector("check-null", false, (_c, r) => { r.check = null; });
+vector("check-array", false, (_c, r) => { r.check = [ruleCheck]; });
+vector("check-rule-id-whitespace", false, (_c, r) => { r.id = "with space"; r.check = ruleCheck; });
+for (const [name, id, valid] of [
+  ["next-line", "left\u0085right", false],
+  ["maximum-scalars", "🧭".repeat(128), true],
+  ["over-maximum-scalars", "🧭".repeat(129), false],
+]) {
+  vector(`check-rule-id-${name}`, valid, (_c, r) => {
+    r.id = id;
+    r.check = ruleCheck;
+  });
+}
+for (const action of ["ask", "deny"]) {
+  vector(`check-on-${action}`, false, c => {
+    c.profiles[0].rules = [{ id: "ordinary", action, match: { arguments: { exact: ["scope"] } }, check: ruleCheck }];
+  });
+  vector(`${action}-rule-id-next-line`, false, c => {
+    c.profiles[0].rules = [{ id: "left\u0085right", action, match: { arguments: { exact: ["scope"] } } }];
+  });
+}
+vector("check-on-hint", false, c => {
+  c.profiles[0].fallbackHints = [{ id: "scope", message: "Use an explicit scope.", check: ruleCheck }];
+});
+for (const [name, message, valid] of [
+  ["with-rule-message", "Use an explicit scope.", true],
+  ["rule-message-empty", "", false],
+  ["rule-message-maximum-scalars", "界".repeat(512), true],
+  ["rule-message-over-maximum-scalars", "界".repeat(513), false],
+  ["rule-message-maximum-non-bmp-scalars", "😀".repeat(512), true],
+  ["rule-message-over-maximum-non-bmp-scalars", "😀".repeat(513), false],
+]) {
+  vector(`check-${name}`, valid, (_c, r) => {
+    r.check = ruleCheck;
+    r.message = message;
+  });
+}
+vector("checks-in-multiple-profiles", true, (c, r) => {
+  const secondProfile = structuredClone(c.profiles[0]);
+  secondProfile.id = "cat";
+  secondProfile.executables = ["cat"];
+  secondProfile.rules[0].check = { ...ruleCheck, timeoutMs: 1000 };
+  secondProfile.rules.push({ ...structuredClone(secondProfile.rules[0]), id: "second" });
+  c.profiles[0].rules.push({ ...structuredClone(r), id: "later", check: ruleCheck });
+  c.profiles.push(secondProfile);
+});
 
 vector("argument-home", true, () => {});
 vector("empty-contexts", true, (_c, r) => { r.expansions = { arguments: [], optionValues: [], redirectTargets: [], assignmentValues: [] }; });

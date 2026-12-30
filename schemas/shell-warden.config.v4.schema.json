@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/agent-guardrails/docs/main/schemas/shell-warden.config.v4.schema.json",
   "title": "Shell Warden configuration v4",
-  "$comment": "Bounded symbolic expressions, anchored path glob, whole-list exact, and positional anyNot. Historical v3 is not an active evaluation mode.",
+  "$comment": "Bounded symbolic expressions, anchored path glob, whole-list exact, positional anyNot, and restriction-only checks on allow rules.",
   "$ref": "#/$defs/Config",
   "$defs": {
     "Identifier": {
@@ -10,6 +10,15 @@
       "minLength": 1,
       "maxLength": 128,
       "pattern": "^\\S+$"
+    },
+    "RuleIdentifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "not": {
+        "pattern": "[\\s\\u0085]"
+      },
+      "description": "A rule-local identifier: 1–128 Unicode scalar values with no Unicode whitespace or U+FEFF."
     },
     "PolicyIdentifier": {
       "type": "string",
@@ -1918,10 +1927,18 @@
       ],
       "properties": {
         "id": {
-          "$ref": "#/$defs/Identifier"
+          "$ref": "#/$defs/RuleIdentifier"
         },
         "action": {
           "const": "allow"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "check": {
+          "$ref": "#/$defs/RuleCheck"
         },
         "match": {
           "$ref": "#/$defs/AllowMatch"
@@ -1944,7 +1961,7 @@
       ],
       "properties": {
         "id": {
-          "$ref": "#/$defs/Identifier"
+          "$ref": "#/$defs/RuleIdentifier"
         },
         "action": {
           "enum": [
@@ -2171,6 +2188,23 @@
         }
       },
       "additionalProperties": false
+    },
+    "RuleCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command", "timeoutMs"],
+      "properties": {
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "prefixItems": [{"type": "string", "pattern": "^/", "not": {"pattern": "\u0000"}}],
+          "items": {"type": "string", "not": {"pattern": "\u0000"}}
+        },
+        "timeoutMs": {"type": "integer", "minimum": 100, "maximum": 1000},
+        "onFailure": {"type": "string", "enum": ["ask", "deny"], "default": "deny"}
+      },
+      "$comment": "Trusted direct argv, no expansion or environment inheritance. Failure restricts only a covered allow rule. The invocation-wide budget is enforced at runtime. See spec/shell-warden/14-prechecks.md."
     },
     "Config": {
       "type": "object",

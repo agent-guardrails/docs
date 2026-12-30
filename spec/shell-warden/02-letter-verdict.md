@@ -1,6 +1,6 @@
 # 02 — Letter & Verdict (one-shot contract)
 
-Version 3.0 · 2026-11-17 · The active contract is verdict v3 under
+Version 3.1 · 2026-12-27 · The policy contract is verdict v3 under
 [ADR-0026](../../adr/0026-contextual-parameter-evidence.md) and
 [12 — Contextual parameters](12-contextual-parameters.md).
 The earlier v2-only transition followed
@@ -25,10 +25,10 @@ decision binary — nothing else about it is specified.
 |---|---|
 | Spawn | direct argv (`checker.command[0]` absolute, no shell), empty environment — no inherited variables or `PATH` (I1) |
 | stdin | exactly one UTF-8 JSON **letter**, then EOF (hook closes stdin after writing) |
-| stdout | exactly one UTF-8 JSON **verdict**, then EOF; any other byte is a checker defect (hook degrades) |
-| stderr | free-form diagnostics (line-oriented); never parsed by the hook, surfaced only in hook logs |
+| stdout | on exit 0, exactly one UTF-8 JSON **verdict**, then EOF; on failure, empty |
+| stderr | diagnostics for hook logs, never permission messages |
 | Deadline | hook kills the checker if no verdict by `budgets.checkTimeoutMs`; SIGTERM → `killGraceMs` → SIGKILL |
-| State | none — the checker is a pure function of the letter and its config: no cache, no fs writes, no network, no clock-dependent output |
+| State | no checker cache. Trusted allow-rule checks may inspect external state under the bounded lifecycle in [14](14-prechecks.md). They are not sandboxed. |
 
 Tolerances: the hook tolerates nothing beyond the schema — unknown fields, wrong types, trailing
 bytes, multiple JSON values, or a wrong `letter.version` are checker/harness defects and degrade
@@ -62,7 +62,7 @@ bytes, multiple JSON values, or a wrong `letter.version` are checker/harness def
 | `action` | yes | permission action string (`"shell"` in v1); hook forwards only configured `actions` |
 | `commands`.index | yes | exactly its `commands[]` array position: contiguous `0..N-1`; the same position is required in the verdict |
 | `commands`.raw | yes | command text exactly as OpenCode produced it; ≤ 8 KiB each |
-| `commands`.cwd | yes | working directory for this command |
+| `commands`.cwd | yes | caller-supplied path context; the current hook supplies project location, not necessarily actual launch workdir (14 §14.1) |
 
 Limits (enforced by the hook **before spawning**; breach ⇒ local degrade, no spawn):
 `budgets.maxRequestCommands` defaults to 32; a configured value above 128 MUST warn and clamp to
@@ -113,9 +113,10 @@ already a free-form object, so it carries the v2 diagnostics of §2.3 without an
 | 2 | config invalid (per 06 strict validation) | degrade; stderr carries the exact path; every subsequent check degrades the same way until the user fixes the file |
 | other / signal | crash or external kill | degrade |
 
-A non-zero exit MUST NOT be accompanied by stdout use: on any non-zero exit the hook ignores stdout
-entirely (garbage cannot become a verdict). Timeout: kill + degrade. Written-but-unparseable stdout:
-degrade. In every row of 09 §9.4 the result is `onCheckerError ∈ {ask, deny}` — never `allow` (I3).
+The hook MUST NOT use stdout from a nonzero exit. Garbage MUST NOT become a
+verdict. Timeout or malformed output uses `onCheckerError ∈ {ask, deny}`.
+A failed allow-rule check yielding ask or deny is an ordinary verdict on exit
+zero, not a checker anomaly (14 §14.4).
 
 ## 2.5 Config lifecycle (one-shot posture)
 
@@ -281,5 +282,7 @@ The normative classification tuples, full/truncated diagnostics, uncertainty
 floor, version replacement, and consumer checks are specified in
 [12 — Contextual parameters](12-contextual-parameters.md). Unchanged invocation,
 letter, exit-code, deadline, and hard byte/depth caps in §§2.1–2.6 remain in force.
-The hook MUST validate v3 schema and semantics before application and MUST NOT
+Rule-check votes use the ordinary `ruleId`, `message` and diagnostics under
+[08 §8.7](08-request-processing.md#87-diagnostics-facts-bounded-only-after-the-decision)
+and [14](14-prechecks.md). The hook MUST validate v3 schema and semantics before application and MUST NOT
 synthesize allow, translate a retired envelope, or fall back after a failure.

@@ -89,6 +89,10 @@ response("malformed-classification-type", false, [command("ask", 2)], { invocati
 response("opaque-raw-allow", false, [command("allow", "opaque")], { invocation: "opaque-allow" });
 response("missing-aggregate-deny-message", false, [command("deny", "static", { ruleId: "policy/deny" })]);
 response("missing-deny-rule-id", false, [command("deny", "static")], { message: deniedMessage });
+response("deny-message-maximum-non-bmp-scalars", true,
+  [command("deny", "static", { ruleId: "policy/deny" })], { message: "😀".repeat(512) });
+response("deny-message-over-maximum-non-bmp-scalars", false,
+  [command("deny", "static", { ruleId: "policy/deny" })], { message: "😀".repeat(513) });
 response("foreign-invocation-id", false, [opaqueAsk], {
   invocation: "foreign-invocation", expectedInvocation: "expected-invocation",
 });

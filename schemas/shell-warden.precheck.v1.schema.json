@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/agent-guardrails/docs/main/schemas/shell-warden.precheck.v1.schema.json",
+  "title": "Shell Warden allow-rule script input",
+  "$comment": "One UTF-8 JSON object on script stdin, capped at 66560 serialized bytes. Stdout is optional diagnostic text on normal nonzero exit, not a JSON response.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cwd", "command"],
+  "properties": {
+    "cwd": {"type": "string", "minLength": 1, "maxLength": 4096, "description": "Caller-supplied letter command cwd; not an attested execution workdir."},
+    "command": {"type": "string", "minLength": 1, "maxLength": 8192, "description": "The original raw letter command, not a part or parsed argv."}
+  }
+}

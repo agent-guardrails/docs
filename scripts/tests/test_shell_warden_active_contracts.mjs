@@ -72,6 +72,34 @@ test("v4 configuration generation and validation need only current inputs", t =>
   assert.equal(unsupported.version, 999);
 });
 
+test("v4 config generator marks fixtures with runnable rule checks as validation-only", t => {
+  const directory = workspace(t, [`scripts/${configGenerator}`]);
+
+  success(directory, configGenerator);
+  const { fixtures } = JSON.parse(fs.readFileSync(path.join(directory, configFixtures, "manifest.json"), "utf8"));
+
+  for (const name of [
+    "valid/check-direct.json",
+    "valid/check-on-failure-deny.json",
+    "valid/check-on-failure-ask.json",
+    "valid/checks-in-multiple-profiles.json",
+  ]) {
+    const fixture = fixtures.find(f => f.path === name);
+    assert.ok(fixture, `missing fixture ${name}`);
+    assert.equal(fixture.validateOnly, true, name);
+  }
+  for (const name of [
+    "valid/argument-home.json",
+    "invalid/check-on-deny.json",
+    "invalid/check-on-failure-null.json",
+    "invalid/check-on-failure-allow.json",
+  ]) {
+    const fixture = fixtures.find(f => f.path === name);
+    assert.ok(fixture, `missing fixture ${name}`);
+    assert.equal(fixture.validateOnly, undefined, name);
+  }
+});
+
 for (const mirror of [false, true]) {
   const destination = mirror ? "fixture mirror" : "canonical tree";
   for (const [condition, fixture, before, message] of [

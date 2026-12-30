@@ -7,6 +7,7 @@ on:
       - "schemas/shell-warden.config.v4.grammar.snapshot"
       - "schemas/fixtures/shell-warden.config.v4/**"
       - "schemas/shell-warden.verdict.v3.schema.json"
+      - "schemas/shell-warden.precheck.v1.schema.json"
       - "schemas/fixtures/shell-warden.verdict.v3/**"
       - "scripts/generate-shell-warden-v4*"
       - "scripts/validate-shell-warden-v4.mjs"

@@ -1,6 +1,7 @@
 # 04 — Hook Configuration (plugin options)
 
-Version 2.0 · 2026-11-01 · Revised per [ADR-0016](../../adr/0016-two-tier-enforcement.md):
+Version 2.1 · 2026-12-27 · Allow-rule check deployment guidance follows [14](14-prechecks.md).
+Revised per [ADR-0016](../../adr/0016-two-tier-enforcement.md):
 no persistent engine options (handshake, restart ladder, frames) — one-shot
 invoker budgets and hook-owned state instead.
 
@@ -68,6 +69,11 @@ All violations: warn + clamp. A mistyped budget must never silently unguard the 
 The degrade verdict for every anomaly (09 §9.4 matrix; renamed from v1.x
 `onEngineError`). **`"allow"` is not a valid value** — rejected at validation (I3).
 
+Operators requiring strict blocking when the checker crashes, times out or
+returns malformed output SHOULD select `deny`. The outer timeout SHOULD allow
+for the invocation-wide script budget, cleanup and normal startup and policy
+overhead (14 §14.5). Configuring a rule check does not enlarge hook budgets.
+
 ### `actions` · string[] · default `["shell"]`
 Permission actions the hook processes; `"*"` = all. Values other than known
 V2 action strings or `"*"` ⇒ warn + drop the entry. v1 scope is `shell`
@@ -82,6 +88,9 @@ V2 action strings or `"*"` ⇒ warn + drop the entry. v1 scope is `shell`
 | `ttlMs` | int | 0 | 0–3 600 000; allow-only TTL (03 §3.4; default 0 = never cache) |
 
 ### `rejectBudget` · object · ADR-0010, hook-owned
+
+This budget applies to ordinary policy rule rejections, including a deny from a
+checked allow rule (14 §14.4).
 
 | Field | Type | Default | Clamp |
 |---|---|---|---|
