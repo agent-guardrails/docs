@@ -122,6 +122,8 @@ for (const [name, message, valid] of [
   ["rule-message-empty", "", false],
   ["rule-message-maximum-scalars", "界".repeat(512), true],
   ["rule-message-over-maximum-scalars", "界".repeat(513), false],
+  ["rule-message-maximum-non-bmp-scalars", "😀".repeat(512), true],
+  ["rule-message-over-maximum-non-bmp-scalars", "😀".repeat(513), false],
 ]) {
   vector(`check-${name}`, valid, (_c, r) => {
     r.check = ruleCheck;

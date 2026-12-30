@@ -16,6 +16,32 @@ test("script input accepts caller-supplied cwd and whole command text", () => {
   assert.equal(accepted, true, JSON.stringify(request.errors));
 });
 
+for (const [field, maximum] of [["cwd", 4096], ["command", 8192]]) {
+  for (const [boundary, length] of [["minimum", 1], ["maximum", maximum]]) {
+    test(`script input accepts ${field} at its ${boundary} length`, () => {
+      const input = { cwd: "/project", command: "pwd", [field]: "x".repeat(length) };
+
+      const accepted = request(input);
+
+      assert.equal(accepted, true, JSON.stringify(request.errors));
+    });
+  }
+  for (const [boundary, length, keyword, limit] of [
+    ["empty", 0, "minLength", 1],
+    ["above maximum", maximum + 1, "maxLength", maximum],
+  ]) {
+    test(`script input rejects ${field} ${boundary}`, () => {
+      const input = { cwd: "/project", command: "pwd", [field]: "x".repeat(length) };
+
+      const accepted = request(input);
+
+      assert.equal(accepted, false, `${field} length ${length}`);
+      assert.deepEqual(request.errors.map(e => [e.keyword, e.instancePath, e.params]),
+        [[keyword, `/${field}`, { limit }]]);
+    });
+  }
+}
+
 for (const [name, input, keyword, instancePath, params] of [
   ["missing cwd", { command: "pwd" }, "required", "", { missingProperty: "cwd" }],
   ["missing command", { cwd: "/project" }, "required", "", { missingProperty: "command" }],

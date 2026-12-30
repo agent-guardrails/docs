@@ -22,8 +22,8 @@ The checker owns ALL policy: recursive parsing and executable-part extraction
 (`07-command-parsing.md`), action-sensitive rule matching and verdict composition
 (`08-request-processing.md`). Policy matching remains declarative and checker-owned.
 An allow rule's optional trusted check runs before static rule matching (14).
-It can change only a covered vote from allow to deny; it cannot change the
-matcher or produce evidence.
+It can change only a covered vote from allow to ask or deny according to
+`check.onFailure` (default deny); it cannot change the matcher or produce evidence.
 
 ## 6.1 Config file & trust
 
