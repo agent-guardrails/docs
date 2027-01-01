@@ -180,7 +180,7 @@ A **profile** owns the complete lexical grammar and policy for one executable. I
   including what restrictive rules and parent `nestedParts` predicates observe;
   owners MUST review classification-dependent restrictions when enabling it.
   Even with this mode enabled, an allow for a newly recognized noexec invocation
-  MUST contain a matching `argv.exact` constraint (§6.7).
+  MUST contain a matching `argv.exact` or `argv.byPosition` constraint (§6.7).
 - **Analyzer.** `analyzer` names one closed built-in: `generic-v1`, `sed-v1`, `export-v1`,
   `xargs-v1`. They are versioned evidence producers, never extension points, never verdict
   issuers, never policy loaders (§6.7, 08 §8.4). Implementation-owned, versioned compatibility
@@ -242,6 +242,7 @@ permission to another rule or configuration file.
 | positional arguments | Literal or unresolved typed values remaining after the executable head, parsed options, and consumed option values are removed. Every unresolved value remains observed. Parameter operands need a literal grammar-recognized `--` boundary for allow (12 §12.3). |
 | option occurrences | Matched by canonical option ID. Every occurrence and every one of its values remains a separate evidence item; repeated options are never collapsed to first/last. |
 | `argv.exact` | Allow-only whole-list equality over decoded literal words after the executable head, before option parsing. Preserves original order, `--`, aliases, clusters, duplicates and empty words. Quotes/escapes are decoded; unresolved words cannot match. This is an additional constraint, not dimensional coverage. |
+| `argv.byPosition` | Allow-only whole-list matching with one string-value selector per decoded argv word after the head. Lengths MUST agree and every word MUST be literal, even for `any`. No option-arity bound or independent dimensional coverage. |
 | `arguments.exact` / `arguments.prefix` | Exact is whole-list equality for every action and hint, with length checked first. Prefix matches the listed beginning; allow prefix additionally needs remainder coverage. Sequence strings stay literal (13 §13.5). |
 | `arguments.containsAny` | **∃ token × ∃ glob** — some positional token matches some listed glob. Ask/deny only. |
 | `arguments.anyNot` | **∃ selected positional token** that fails one token selector; empty selection is no-match and negation preserves unknown (§6.6.1). Ordinary predicates only. |
@@ -372,14 +373,25 @@ coverage failure (08 §8.3). The following are REQUIRED of every allow rule:
   executable part is covered by required `relation`, `occurrence`, `profile`, `classification`,
   and reduced `verdict`.
 
-A rule MAY additionally constrain `match.argv` with the closed object
-`{"exact": [literalString, ...]}`. The array MAY be empty or contain duplicate
-strings; its length and every decoded word MUST equal the original argv after
-the executable head. Strings are literal, not globs or symbolic expressions.
-No prefix, remainder, or option normalization applies. Assignments and redirects
-are not argv words and retain independent coverage obligations. Explicit null,
-missing `exact`, unknown keys, and `argv` on ask/deny rules or fallback hints
-MUST be rejected. A failed ordered constraint records `allow-coverage-missing`.
+A rule MAY additionally constrain `match.argv` with exactly one closed alternative:
+
+- `{"exact": [literalString, ...]}`: length and every decoded word MUST equal
+  the original argv after the executable head. Strings are literal, not globs
+  or symbolic expressions.
+- `{"byPosition": [stringValueSelector, ...]}`: length MUST equal that same
+  whole sequence. Every word MUST be resolvable literal evidence before its
+  selector is applied, including `any`. A parameter or unresolved word MUST NOT
+  match, even with an independent expansion grant. The existing `any`, `oneOf`,
+  and whole-value `re2-v1` regex semantics and limits apply. `any` accepts an
+  empty literal; it does not waive the literal-evidence condition.
+
+Both arrays MAY be empty or contain repeated entries. Option-value arity limits
+do not apply to argv positions. No prefix, remainder, optional position, path
+normalization, or option normalization applies. Assignments and redirects are not
+argv words and retain independent coverage obligations. Explicit null, missing
+or mixed alternatives, unknown keys, invalid selectors/regexes, and `argv` on
+ask/deny rules or fallback hints MUST be rejected. A failed ordered constraint
+records `allow-coverage-missing`.
 
 For example, separate `argv.exact` constraints `["-v", "go"]` and
 `["-v", "--", "go"]` distinguish command lookup from `command go -v`, even
@@ -389,6 +401,20 @@ dimension above remains mandatory. Option-presence tests alone MUST NOT be
 treated as proof of invocation mode. The default option parser and rules without
 the new fields retain their existing semantics; adding a narrow rule does not
 revoke an existing broad allow.
+
+To admit unseen literal operands while retaining exact shape, use
+`{"byPosition": [{"oneOf": ["-n"]}, {"regex": "[^+-](.|\\n)*"}]}` for Bash,
+or `{"byPosition": [{"oneOf": ["-v"]}, {"regex": "[^-](.|\\n)*"}]}` for lookup.
+These strict examples reject empty operands and option prefixes; the Bash example
+also rejects leading `+`. Spaces, newlines and embedded `--` remain eligible.
+A decoded `--` operand, even when quote-split, MUST fail the lookup selector
+before it can benefit from an empty positional remainder. The Bash example
+requires `bash-noexec-v1`; existing delimiter recognition remains unchanged but
+does not match this two-slot rule. See the complete policy fixtures
+[Bash](../../schemas/fixtures/shell-warden.config.v4/valid/bash-noexec-literal-operand.json)
+and [lookup](../../schemas/fixtures/shell-warden.config.v4/valid/command-lookup-literal-operand.json).
+Deployment owners MUST review the residual file-access, startup-trust and
+execution-resource risks in 09 §9.1 before activation.
 
 A partial match, a first-or-last-only match, or an unselected repeated occurrence does not
 qualify an allow. An allow rule MAY carry a `redirectPolicy` override; it is invalid on ask

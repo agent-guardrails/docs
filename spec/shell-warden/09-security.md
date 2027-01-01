@@ -35,6 +35,33 @@ environment does not imply the target shell has the same environment. Operators
 must establish trusted runtime startup state, including ambient `BASH_ENV`;
 this checker extension neither sanitizes that state nor attests file contents.
 
+### Arbitrary literal syntax-check operands
+
+The strict `bash -n` and `command -v` examples in 06 §6.7 combine whole ordered
+argv proof with all ordinary coverage. They prevent changed flag position/count,
+mode-changing options, live substitutions, unresolved expansions, inline
+assignments (including `BASH_ENV`), redirects and unsafe chain siblings from
+inheriting that rule's permission. They MUST NOT be described as attesting the
+resolved executable, script identity, or inherited shell startup environment.
+
+Before enabling an arbitrary-path syntax-check rule, deployment owners MUST
+document trusted executable resolution and inherited startup assumptions, inspect
+competing broad allows, and explicitly agree to arbitrary accessible file reads
+and possible disclosure of file fragments in syntax diagnostics. This rule does
+not provide filesystem confinement or confidentiality. A confinement requirement
+MUST be resolved explicitly, not hidden by narrowing the operand selector.
+
+FIFOs, devices, special files, and large inputs can block or consume resources.
+The deployment handoff MUST identify the actual command-execution timeout and
+output limits, or report their absence/unverified status. Checker evaluation
+budgets and tool-result display truncation MUST NOT be represented as a deadline
+or hard output cap for the subsequent Bash process. Policy-time filesystem probes
+MUST NOT be presented as race-free execution-time guarantees.
+
+Independent review and the installation handoff MUST distinguish prevented
+invocation risks from these residual risks and record the agreed deployment
+assumptions. Candidate unsafe command strings remain checker-only test data.
+
 ## 9.2 Invariants (normative)
 
 | # | Invariant |

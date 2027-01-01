@@ -2132,7 +2132,7 @@
         },
         "invocationMode": {
           "$ref": "#/$defs/InvocationMode",
-          "description": "Explicit Bash noexec recognition. Semantic validation requires only Bash executable spellings and a zero-arity -n alias. Qualifying noexec allows also require argv.exact."
+          "description": "Explicit Bash noexec recognition. Semantic validation requires only Bash executable spellings and a zero-arity -n alias. Qualifying noexec allows also require a matching argv.exact or argv.byPosition."
         }
       },
       "additionalProperties": false
@@ -2329,20 +2329,31 @@
       }
     },
     "ArgvMatcher": {
-      "type": "object",
-      "required": [
-        "exact"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "exact": {
-          "type": "array",
-          "items": {
-            "type": "string"
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["exact"],
+          "additionalProperties": false,
+          "properties": {
+            "exact": {
+              "type": "array",
+              "items": {"type": "string"}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["byPosition"],
+          "additionalProperties": false,
+          "properties": {
+            "byPosition": {
+              "type": "array",
+              "items": {"$ref": "#/$defs/StringValueSelector"}
+            }
           }
         }
-      },
-      "description": "Allow-only additional constraint: exact decoded literal argv after the head, in original order including --. Supplies no dimensional coverage."
+      ],
+      "description": "Allow-only whole decoded argv after the head, including --. Exactly one form: exact strings or byPosition string-value selectors. Lengths must agree and every word must be literal, even for any. Supplies no dimensional coverage."
     },
     "InvocationMode": {
       "enum": [

@@ -1,6 +1,6 @@
 # shell-warden config v4 structural grammar snapshot
 #[serde ( deny_unknown_fields , rename_all = "camelCase" )] pub struct ArgumentsMatcher { #[serde ( default )] pub exact : Option < Vec < String > > , #[serde ( default )] pub prefix : Option < Vec < String > > , pub remainder : Option < RemainderPolicy > , #[serde ( default )] pub contains_any : Option < Vec < String > > , #[serde ( default , skip_serializing_if = "Option::is_none" )] pub any_not : Option < PositionalRangePredicate > , }
-pub struct ArgvMatcher { pub exact : Vec < String > , }
+#[serde ( rename_all = "camelCase" )] pub enum ArgvMatcher { Exact ( Vec < String > ) , ByPosition ( Vec < StringValueSelector > ) , }
 #[serde ( rename_all = "camelCase" )] pub enum CheckFailureAction { Ask , Deny , }
 #[serde ( deny_unknown_fields , rename_all = "camelCase" )] pub struct EnvironmentTest { pub name : String , #[serde ( default )] pub value : Option < StringValueSelector > , #[serde ( default )] pub prefix : Option < bool > , #[serde ( default )] pub occurrence : Option < Occurrence > , }
 #[serde ( deny_unknown_fields , rename_all = "camelCase" )] pub struct FactTest { #[serde ( default )] pub analyzer : Option < String > , #[serde ( default )] pub version : Option < String > , pub name : String , #[serde ( default )] pub occurrence : Option < Occurrence > , #[serde ( default )] pub value : Option < TypedValueSelector > , }

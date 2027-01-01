@@ -101,8 +101,10 @@ runtime paths. Ordinary unknown composition and restrictive floors remain in for
    resolved effective redirect policy. A partial match, a first-or-last-only match, or an
    unselected repeated occurrence does not qualify. A rejected allow emits NO vote and
    records its stable coverage reason codes (07 §7.3).
-   An optional `argv.exact` additionally compares the entire original decoded argv
-   after the head, not the permuted positional/option views. Newly activated Bash
+   An optional `argv.exact` or `argv.byPosition` additionally constrains the entire
+   original decoded argv after the head, not the permuted positional/option views.
+   Both require equal length and literal evidence for every word, regardless of
+   selector or independent expansion grants. Newly activated Bash
    noexec evidence (07 §7.2) MUST NOT receive an allow from a rule omitting this
    constraint. The constraint never replaces another coverage obligation.
    A covered rule with no check or a passing check emits allow. If the check
