@@ -104,7 +104,8 @@ file-execution forms, not to an activated noexec candidate.
 
 An activated invocation has one effective evidence classification shared by all
 rules, child reduction and wire aggregation. Ordinary option parsing still runs
-and can make it invalid. Every qualifying allow MUST supply `argv.exact` in addition
+and can make it invalid. Every qualifying allow MUST supply a matching `argv.exact`
+or `argv.byPosition` in addition
 to all other coverage. Recognition alone never emits a vote: complete evidence
 without a qualifying allow remains ask. Without explicit mode activation, the
 noexec form remains opaque and restrictive rules retain their ordinary behavior.

@@ -49,6 +49,21 @@ Configuration v4 tests MUST exercise the loader, evaluator and verdict validator
   predicates; output MUST remain a valid verdict envelope.
 - Reject null/malformed ordered constraints, unsupported placement, unknown mode,
   non-Bash enrollment, and missing or positive-arity `-n` declarations.
+- Exercise `argv.byPosition` through the full loader/evaluator pipeline with
+  multiple previously unseen operands under one unchanged policy. Cover spaces,
+  escaped/quoted text, Unicode/newlines, relative/absolute paths, embedded `--`,
+  and Bash `./-script` / `./+script`.
+- Keep empty operands, stdin `-`, and decoded or quote-split `--` non-allow under
+  the strict examples, including lookup with zero parsed positional arguments.
+  Generic `any` slots still accept empty literals but MUST reject parameter
+  evidence even when its expansion is independently granted.
+- Distinguish literal substitution-looking text from live command/process
+  substitutions and unresolved globs. Test `BASH_ENV` assignments, redirects,
+  unsafe chain siblings, and complete-but-ask Bash delimiter invocations.
+- Reject mixed argv arms, invalid slot types/selectors/regexes and duplicate keys;
+  retain exact-form behavior, empty arrays and repeated positional selectors.
+- Candidate unsafe shell strings MUST remain checker input, never commands run
+  by tests. Runtime probes, if needed, MUST use bounded task-owned fixtures.
 
 Canonical v4 schema fixtures, engine mirrors and the active grammar snapshot MUST
 agree. Default policies remain unchanged.
@@ -281,7 +296,8 @@ forms in 07 §7.2 without executing any represented script:
   argv, not the parsed positional view.
 - One profile can support independent file-execution and noexec rules. Noexec
   does not emit a script-execution child or require the script's profile; its
-  own exact argv, mode and coverage remain mandatory. A nested noexec child
+  matching explicit ordered-argv constraint (`argv.exact` or `argv.byPosition`),
+  mode and coverage remain mandatory. A nested noexec child
   cannot hide an opaque executing parent with startup assignments.
 - Retained parents and children both count toward evidence/depth bounds.
 - Current-schema policy fixtures validate the two-profile configuration using

@@ -372,6 +372,54 @@ vector("argv-hint", false, c => {
 vector("argv-incomplete-coverage", false, (_c, r) => {
   r.match = { argv: { exact: ["-v", "name"] } };
 });
+for (const [name, byPosition] of [
+  ["empty", []],
+  ["fixed-and-literal", [{ oneOf: ["-v"] }, { any: true }]],
+  ["regex", [{ oneOf: ["-n"] }, { regex: "[^+-](.|\\n)*" }]],
+  ["repeated", [{ any: true }, { any: true }]],
+  ["beyond-option-arity", Array.from({ length: 5 }, () => ({ any: true }))],
+  ["empty-literal", [{ oneOf: [""] }]],
+]) {
+  vector(`argv-by-position-${name}`, true, (_c, r) => {
+    r.match.argv = { byPosition };
+  });
+}
+for (const [name, argv] of [
+  ["null", { byPosition: null }],
+  ["object", { byPosition: {} }],
+  ["mixed", { exact: [], byPosition: [] }],
+  ["unknown", { byPosition: [], extra: true }],
+  ["slot-string", { byPosition: ["-n"] }],
+  ["slot-array", { byPosition: [[{ any: true }]] }],
+  ["slot-null", { byPosition: [null] }],
+  ["slot-empty", { byPosition: [{}] }],
+  ["slot-any-false", { byPosition: [{ any: false }] }],
+  ["slot-mixed", { byPosition: [{ any: true, oneOf: ["-n"] }] }],
+  ["slot-path", { byPosition: [{ path: { exact: "/work/file" } }] }],
+  ["slot-one-of-empty", { byPosition: [{ oneOf: [] }] }],
+  ["slot-one-of-duplicate", { byPosition: [{ oneOf: ["-n", "-n"] }] }],
+]) {
+  vector(`argv-by-position-${name}`, false, (_c, r) => { r.match.argv = argv; });
+}
+vector("argv-by-position-invalid-regex", false, (_c, r) => {
+  r.match.argv = { byPosition: [{ regex: "[" }] };
+}, true);
+for (const action of ["ask", "deny"]) {
+  vector(`argv-by-position-${action}`, false, (_c, r) => {
+    r.action = action;
+    delete r.expansions;
+    r.match = { argv: { byPosition: [{ any: true }] } };
+  });
+}
+vector("argv-by-position-hint", false, c => {
+  c.profiles[0].fallbackHints = [{
+    id: "hint", message: "Use lookup mode.",
+    match: { argv: { byPosition: [{ any: true }] } },
+  }];
+});
+vector("argv-by-position-incomplete-coverage", false, (_c, r) => {
+  r.match = { argv: { byPosition: [{ oneOf: ["-v"] }, { any: true }] } };
+});
 function bashNoexec(c, r, delimiter = false) {
   const p = c.profiles[0];
   p.id = "bash";
@@ -391,6 +439,22 @@ function bashNoexec(c, r, delimiter = false) {
 }
 vector("bash-noexec", true, bashNoexec);
 vector("bash-noexec-delimiter", true, (c, r) => bashNoexec(c, r, true));
+vector("bash-noexec-literal-operand", true, (c, r) => {
+  bashNoexec(c, r);
+  r.match.argv = { byPosition: [{ oneOf: ["-n"] }, { regex: "[^+-](.|\\n)*" }] };
+  r.match.arguments = { prefix: [], remainder: { each: { any: true } } };
+});
+vector("command-lookup-literal-operand", true, (c, r) => {
+  bashNoexec(c, r);
+  const p = c.profiles[0];
+  p.id = "command";
+  p.executables = ["command"];
+  delete p.invocationMode;
+  p.options = { lookup: { aliases: ["-v"], arity: 0 } };
+  r.match.argv = { byPosition: [{ oneOf: ["-v"] }, { regex: "[^-](.|\\n)*" }] };
+  r.match.arguments = { prefix: [], remainder: { each: { any: true } } };
+  r.match.options = { allowed: [{ option: "lookup", required: true, repeatable: false }] };
+});
 vector("bash-noexec-legacy-allow", true, (c, r) => {
   bashNoexec(c, r);
   delete r.match.argv; // Valid config; it cannot grant newly recognized noexec invocations.

@@ -22,6 +22,10 @@ Unknown words never satisfy it. It adds a condition and supplies no independent
 coverage for arguments, options, environment, paths, facts, redirects or children.
 Separate rules express the forms with and without `--`.
 
+The [per-position extension](shell-warden-literal-argv.md) adds an alternative
+`argv.byPosition` array of string-value selectors. It retains whole-vector length
+and mandatory literal evidence while permitting previously unseen operands.
+
 Bash currently remains opaque without a supported `-c` invocation. Add an
 explicit profile-level `invocationMode: "bash-noexec-v1"` opt-in. It is valid
 only for enrolled Bash spellings with a zero-arity `-n` option. Recognize exactly
@@ -37,17 +41,19 @@ observations remain complete, including inherited assignments and redirects.
 Preserve invalidity, overflow, unknown expansion and every other opacity cause.
 Use one effective evidence classification for restrictive rules, child reduction,
 and the verdict. Every allow for an activated noexec invocation additionally
-requires an explicit matching `argv.exact`.
+requires an explicit matching ordered constraint (`argv.exact` or `argv.byPosition`).
 
 ## Existing configuration v4 policies
 
 Without either opt-in, behavior is unchanged. The mode explicitly changes
 classification for supported Bash invocations: an `opaque` restriction can
 stop matching, including through nested-part predicates. Policy owners review
-those restrictions when enabling the mode. Existing v4 allows without `argv.exact`
+those restrictions when enabling the mode. Existing v4 allows without either ordered constraint
 cannot grant newly supported Bash invocations. New narrow `command` allows
 do not revoke competing broad allows; constrain those rules explicitly.
-No default profile is migrated automatically.
+No default profile is migrated automatically. Enabling arbitrary-path syntax
+checks additionally requires the deployment risk agreement in the
+[per-position design](shell-warden-literal-argv.md#security-and-deployment-gate).
 
 The invocation proof is not an executable-identity guarantee or a claim about
 ambient Bash startup state. Existing explicit executable enrollment and
