@@ -1,6 +1,6 @@
 # 34. Expose Shell Warden preflight as a standalone advisory MCP tool
 
-Status: Proposed
+Status: Accepted
 
 ## Context and problem statement
 

@@ -66,7 +66,7 @@ paths and direct v4 adoption without a built-in migrator or old-checker replay g
 | [0030](adr/0030-order-sensitive-invocation-constraints.md) | Explicit ordered argv constraints and opt-in Bash noexec recognition | Accepted |
 | [0031](adr/0031-self-contained-configuration-v4-tooling.md) | Self-contained configuration v4 and verdict v3 tooling | Accepted |
 | [0032](adr/0032-bounded-bash-script-execution.md) | Bounded Bash script execution and opaque startup context | Accepted; implementation pending in https://github.com/agent-guardrails/shell-warden/issues/74 |
-| [0034](adr/0034-advisory-shell-warden-preflight-mcp.md) | Standalone advisory Shell Warden preflight over local stdio MCP | Proposed |
+| [0034](adr/0034-advisory-shell-warden-preflight-mcp.md) | Standalone advisory Shell Warden preflight over local stdio MCP | Accepted; implementation pending in https://github.com/agent-guardrails/.github/issues/51 |
 
 ## Conventions
 
